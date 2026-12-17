@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -21,6 +22,7 @@ void main() {
 
   test('built-in theme packs round-trip through JSON and project distinct theme styles', () {
     expect(ThemePack.builtIns.map((p) => p.id), [
+      'inkfly-emerald',
       'paper',
       'bamboo-celadon',
       'terminal-noir',
@@ -442,11 +444,63 @@ void main() {
     expect(decoded.files.any((f) => f.name == 'preview.png'), isTrue);
   });
 
+  Future<AppearanceSettings> restart() async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final loaded = Completer<AppearanceSettings>();
+    container.listen(appearanceProvider, (_, next) {
+      if (next.loaded) loaded.complete(next);
+    });
+    return loaded.future;
+  }
+
+  test('legacy palette and source without a pack stay unpacked', () async {
+    SharedPreferences.setMockInitialValues({'appearance.preset': 'amber'});
+    final preset = await restart();
+    expect(preset.loaded, isTrue);
+    expect(preset.presetId, 'amber');
+    expect(preset.themePackId, isNull);
+
+    SharedPreferences.setMockInitialValues({'appearance.accent_source': 'custom'});
+    final custom = await restart();
+    expect(custom.source, AccentSource.custom);
+    expect(custom.presetId, 'mist');
+    expect(custom.themePackId, isNull);
+  });
+
+  test('first install, pack changes and explicit opt-out survive restart', () async {
+    final initial = await restart();
+    expect(initial.loaded, isTrue);
+    expect(initial.presetId, 'inkfly_emerald');
+    expect(initial.themePackId, 'inkfly-emerald');
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final controller = container.read(appearanceProvider.notifier);
+    await controller.selectThemePack('paper');
+    expect((await restart()).presetId, 'inkfly_emerald');
+    await controller.selectThemePack(null);
+    final cleared = await restart();
+    expect(cleared.themePackId, isNull);
+    expect(cleared.presetId, 'inkfly_emerald');
+    await controller.selectPreset('dusk');
+    final switched = await restart();
+    expect(switched.presetId, 'dusk');
+    expect(switched.themePackId, isNull);
+  });
+
+  test('clearing a pack during startup preserves the stored palette', () async {
+    SharedPreferences.setMockInitialValues({'appearance.preset': 'amber', 'appearance.theme_pack': 'paper'});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(appearanceProvider.notifier).selectThemePack(null);
+    expect((await restart()).presetId, 'amber');
+  });
+
   test('AppearanceController activates and persists theme packs and clears on preset selection', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    expect(container.read(activeThemePackProvider), isNull);
+    expect(container.read(activeThemePackProvider), ThemePack.inkflyEmerald);
     await container.read(appearanceProvider.notifier).selectThemePack('paper');
     expect(container.read(activeThemePackProvider), ThemePack.paper);
     expect(container.read(accentProvider).seed, const Color(0xFFA14732));
@@ -494,7 +548,7 @@ void main() {
     );
   });
 
-  test('all 5 built-in presets build cleanly in light and dark mode with readable contrast', () {
+  test('all built-in presets build cleanly in light and dark mode with readable contrast', () {
     for (final pack in ThemePack.builtIns) {
       final accent = AppAccent.fromThemePack(pack);
       for (final dark in [false, true]) {

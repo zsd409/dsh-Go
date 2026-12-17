@@ -1,6 +1,6 @@
-// Every palette (the six presets, custom picks across the hue circle, odd
-// picks) keeps the contrast rules of docs/design/polish-guide.md §1.1, in
-// light and dark. Mist stays byte-identical to the original Mist Glass tokens.
+// Every palette (the presets, custom picks across the hue circle, odd picks)
+// keeps the contrast rules of docs/design/polish-guide.md §1.1, in light and
+// dark. Mist stays byte-identical to the original Mist Glass tokens.
 
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
@@ -26,9 +26,21 @@ final _palettes = <AppAccent>[
 ];
 
 void main() {
-  test('mist is the original Mist Glass, untouched', () {
+  test('inkfly emerald is the default light/dark palette', () {
     final light = buildLightTheme();
     final dark = buildDarkTheme();
+    expect(light.colorScheme.primary, const Color(0xFF0F8A67));
+    expect(light.colorScheme.onPrimary, const Color(0xFF000B08));
+    // The preset seed is slightly desaturated to stay under maxChroma;
+    // ThemePack.inkflyEmerald keeps the exact #10B981 dark accent token.
+    expect(dark.colorScheme.primary, const Color(0xFF35B48A));
+    expect(dark.colorScheme.onPrimary, const Color(0xFF04231A));
+    expect(light.extension<DshSurfaces>()!.accent, AppAccent.inkflyEmerald);
+  });
+
+  test('mist is the original Mist Glass, untouched', () {
+    final light = buildLightTheme(accent: AppAccent.mist);
+    final dark = buildDarkTheme(accent: AppAccent.mist);
     expect(light.colorScheme.primary, const Color(0xFF4B67B4));
     expect(light.colorScheme.surface, DshPalette.mist);
     expect(light.colorScheme.onSurface, DshPalette.ink);
@@ -61,11 +73,11 @@ void main() {
     near(d.bubbleDark, m.bubbleDark, 'bubbleDark');
   });
 
-  test('presets: unique ids and names, mist first', () {
-    expect(AppAccent.presets.first, AppAccent.mist);
-    expect(AppAccent.presets.map((p) => p.id).toSet(), hasLength(6));
-    expect(AppAccent.presets.map((p) => p.label), ['雾蓝', '黛青', '暮紫', '松石', '琥珀', '石墨']);
-    expect(AppAccent.preset('nope'), AppAccent.mist);
+  test('presets: unique ids and names, inkfly emerald first', () {
+    expect(AppAccent.presets.first, AppAccent.inkflyEmerald);
+    expect(AppAccent.presets.map((p) => p.id).toSet(), hasLength(7));
+    expect(AppAccent.presets.map((p) => p.label), ['墨羽青翡', '雾蓝', '黛青', '暮紫', '松石', '琥珀', '石墨']);
+    expect(AppAccent.preset('nope'), AppAccent.inkflyEmerald);
     expect(AppAccent.preset('amber'), AppAccent.amber);
   });
 

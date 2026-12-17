@@ -33,6 +33,7 @@ import '../engine/engine_screen.dart';
 import '../engine/reset_outcome.dart';
 import '../features/all_features_page.dart';
 import '../forum/forum_link_host.dart';
+import '../inkfly/inkfly_space_page.dart';
 import '../notify/background_net_host.dart';
 import '../notify/background_pause_host.dart';
 import '../notify/chat_alert_host.dart';
@@ -259,6 +260,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     }
     // Close once the new page covers us, so "back" lands on the chat.
+    Future<void>.delayed(AppMotion.slow, () {
+      if (!mounted) return;
+      _drawer.value = 0;
+      _quickPanel.value = 0;
+    });
+  }
+
+  void _openInkfly() {
+    unawaited(openInkflySpace(context));
     Future<void>.delayed(AppMotion.slow, () {
       if (!mounted) return;
       _drawer.value = 0;
@@ -494,6 +504,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                               onSearch: _search,
                               onHost: () =>
                                   showHostSheet(context, onManage: () => _openDestination(DrawerDestination.remote)),
+                              onInkfly: _openInkfly,
                               onWeb: () => _openDestination(DrawerDestination.web),
                               onSettings: () => _openDestination(DrawerDestination.settings),
                             ),

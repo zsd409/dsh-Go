@@ -35,7 +35,7 @@ import 'typography.dart';
 ///
 /// [fluid] 灵动档:默认水波换成按压光晕([AppInkGlow])。
 ThemeData buildLightTheme({
-  AppAccent accent = AppAccent.mist,
+  AppAccent accent = AppAccent.inkflyEmerald,
   bool glassBlur = true,
   Locale? glyphLocale,
   bool instantPages = false,
@@ -61,7 +61,7 @@ ThemeData buildLightTheme({
 
 /// 深色主题。
 ThemeData buildDarkTheme({
-  AppAccent accent = AppAccent.mist,
+  AppAccent accent = AppAccent.inkflyEmerald,
   bool glassBlur = true,
   Locale? glyphLocale,
   bool instantPages = false,
@@ -110,7 +110,7 @@ SystemUiOverlayStyle dshSystemOverlay(Brightness brightness) {
 @visibleForTesting
 TargetPlatform? themePlatformFor(String os) => os == 'ohos' ? TargetPlatform.android : null;
 
-/// 雾蓝玻璃主题。三条铁律:
+/// 玻璃主题的通用构建。三条铁律:
 ///
 /// 1. **层次靠材质,不靠阴影。** 页面是渐变,浮在内容上的(顶栏、输入条、
 ///    弹层)是真模糊玻璃,躺在页面上的(卡片、胶囊)是半透明白;M3 的

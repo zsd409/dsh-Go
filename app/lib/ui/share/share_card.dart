@@ -180,6 +180,7 @@ class ShareCard extends StatelessWidget {
     id: '${a.id}-paper',
     label: a.label,
     seed: a.seed,
+    onSeed: a.onSeed,
     pressed: a.pressed,
     container: a.container,
     onContainer: a.onContainer,

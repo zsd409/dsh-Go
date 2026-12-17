@@ -9,7 +9,7 @@ import 'package:flutter/painting.dart';
 /// 一个 OKLCH 颜色:明度 [l](0–1)、彩度 [c]、色相 [h](度)。
 ///
 /// 整套配色都在这里推:同一个明度在任何色相上看起来一样亮,所以「换色相、
-/// 留明度」就能让六套配色的对比度落在同一档。
+/// 留明度」就能让各套配色的对比度落在同一档。
 @immutable
 class Oklch {
   const Oklch(this.l, this.c, this.h);

@@ -2,9 +2,11 @@
 // 「界面配置」 sheet and 「来自 ui.json」).
 
 import '../l10n/l10n.dart';
+import '../themes/accent.dart';
 import 'ui_config_model.dart';
 
 Map<String, String> get _presetNames => {
+  AppAccent.inkflyEmeraldId: AppAccent.inkflyEmerald.label,
   'mist': appL10n.shellAccentMist,
   'daiqing': appL10n.shellAccentDaiqing,
   'dusk': appL10n.shellAccentDusk,

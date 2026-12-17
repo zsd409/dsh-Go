@@ -1,4 +1,4 @@
-// 设置 › 主题: light / dark, the palette (six presets,
+// 设置 › 主题: light / dark, the palette (presets,
 // a custom hue, the wallpaper), the feature tile style, the launcher icon (and a
 // picture shortcut) and the launch screen (those two on Android only).
 //
@@ -460,22 +460,26 @@ class _PhonePainter extends CustomPainter {
 
 // ── 配色 ─────────────────────────────────────────────────────────────────
 
-/// 六套预设 + 自定义(色轮),设置页窄时折行。色点画的是守卫之后、当前明暗下的
-/// 主色;选中的外面一圈同色环,下面是名字。[custom] 为 false 时只有六套
-/// 预设(首次启动的外观页)。
+/// 预设 + 自定义(色轮),设置页窄时折行。色点画的是守卫之后、当前明暗下的
+/// 主色;选中的外面一圈同色环,下面是名字。[custom] 为 false 时只有预设
+/// (首次启动的外观页)。
 class PalettePicker extends ConsumerWidget {
   const PalettePicker({super.key, this.custom = true});
 
   /// The seventh slot, a hue wheel for a colour of one's own.
   final bool custom;
 
-  /// How tall the row is at this text size. It lays out with a
+  /// How tall the grid is at this text size. It lays out with a
   /// [LayoutBuilder], which a column measuring intrinsic heights (the
   /// first-run pages) cannot ask: such a column gives it this height.
   static double heightFor(BuildContext context) {
     final label = PickerGrid.labelStyle(context, selected: true);
     final line = MediaQuery.textScalerOf(context).scale(label.fontSize!) * (label.height ?? 1.35);
-    return 2 * PickerGrid.inset + disc + 2 * (ringGap + ringWidth) + PickerGrid.labelGap + line;
+    final item = disc + 2 * (ringGap + ringWidth) + PickerGrid.labelGap + line;
+    // First-run has no custom slot and now carries every preset; phones wrap
+    // the seven presets to two rows. A wider tablet gets one row with room to
+    // spare, never an overflow.
+    return 2 * PickerGrid.inset + 2 * item + PickerGrid.gap;
   }
 
   /// Swatch disc, its ring, and the widest a slot (disc + name) gets.
@@ -511,6 +515,18 @@ class PalettePicker extends ConsumerWidget {
     ];
     // Rings 16 from the card's edges, centres evenly spaced; each slot is as
     // wide as the spacing allows (up to [slot]) so the names have room.
+    if (!custom) {
+      // The first-run page has no custom slot and carries every preset. Seven
+      // fixed slots wrap on a phone; `heightFor` reserves two rows.
+      return Padding(
+        padding: const EdgeInsets.all(PickerGrid.inset),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: PickerGrid.gap,
+          children: [for (final item in items) SizedBox(width: slot, child: item)],
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         const ringSide = disc + 2 * (ringGap + ringWidth);
@@ -520,14 +536,7 @@ class PalettePicker extends ConsumerWidget {
         final slots = [for (final item in items) SizedBox(width: width, child: item)];
         return Padding(
           padding: EdgeInsets.fromLTRB(side, PickerGrid.inset, side, PickerGrid.inset),
-          child: custom
-              ? Wrap(alignment: WrapAlignment.spaceBetween, runSpacing: PickerGrid.gap, children: slots)
-              // First-run pages measure this six-palette row with heightFor.
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: slots,
-                ),
+          child: Wrap(alignment: WrapAlignment.spaceBetween, runSpacing: PickerGrid.gap, children: slots),
         );
       },
     );

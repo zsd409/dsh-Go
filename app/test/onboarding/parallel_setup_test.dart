@@ -598,14 +598,15 @@ void main() {
     });
   });
 
-  testWidgets('the palette on 外观 has the six presets, no custom slot', (tester) async {
+  testWidgets('the palette on 外观 has the presets, no custom slot', (tester) async {
     final rig = await pumpGate(tester);
     await chooseThisPhone(tester);
     expect(find.text('自定义'), findsNothing);
     await tester.tap(find.bySemanticsLabel(RegExp('^配色.*')).at(2));
     await frames(tester, 3);
     expect(rig.container.read(appearanceProvider).source, AccentSource.preset);
-    expect(rig.container.read(appearanceProvider).presetId, isNot('mist'));
+    expect(rig.container.read(appearanceProvider).presetId, 'daiqing');
+    expect(rig.container.read(appearanceProvider).themePackId, isNull);
   });
 
   tearDown(() => SharedPreferences.setMockInitialValues({}));

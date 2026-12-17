@@ -12,7 +12,7 @@ import '../themes/theme_pack.dart';
 
 /// 配色从哪来。
 enum AccentSource {
-  /// 六套预设之一([AppearanceSettings.presetId])。
+  /// 预设之一([AppearanceSettings.presetId])。
   preset,
 
   /// 用户挑的颜色([AppearanceSettings.customColor]),过对比度守卫。
@@ -27,7 +27,7 @@ enum AccentSource {
 class AppearanceSettings {
   const AppearanceSettings({
     this.source = AccentSource.preset,
-    this.presetId = 'mist',
+    this.presetId = AppAccent.inkflyEmeraldId,
     this.customColor = defaultCustom,
     this.themePackId,
     this.loaded = false,
@@ -41,11 +41,12 @@ class AppearanceSettings {
   /// 自定义色(ARGB),守卫之前的原色。
   final int customColor;
 
-  /// 当前启用的主题包 ID(内置如 `paper` 或已安装如 `user-xxx`);null 表示默认玻璃主题。
+  /// 当前启用的主题包 ID(内置如 `inkfly-emerald` 或已安装如 `user-xxx`);
+  /// null 表示不启用主题包,回到常规玻璃主题。
   final String? themePackId;
   final bool loaded;
 
-  /// 自定义色的初值:一抹灰调的苔绿(色相 140°),第一次打开时和六套预设
+  /// 自定义色的初值:一抹灰调的苔绿(色相 140°),第一次打开时和预设
   /// 都不撞。
   static const defaultCustom = 0xFF5F7A55;
 
@@ -80,18 +81,28 @@ class AppearanceController extends Notifier<AppearanceSettings> {
   @override
   AppearanceSettings build() {
     _loaded = _load();
-    return const AppearanceSettings();
+    return AppearanceSettings(themePackId: ThemePack.inkflyEmerald.id);
   }
 
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final source = AccentSource.values.asNameMap()[prefs.getString(_sourceKey)] ?? AccentSource.preset;
+      final storedPreset = prefs.getString(_presetKey);
+      final storedPack = prefs.getString(_themePackKey);
+      // 旧版本无主题包时也会保存配色。只有从未选过外观才沿用新安装默认值。
+      if (storedPreset == null &&
+          storedPack == null &&
+          !prefs.containsKey(_sourceKey) &&
+          !prefs.containsKey(_customKey)) {
+        state = state.copyWith(loaded: true);
+        return;
+      }
       state = AppearanceSettings(
         source: source,
-        presetId: AppAccent.preset(prefs.getString(_presetKey)).id,
+        presetId: storedPreset == null ? AppAccent.mist.id : AppAccent.preset(storedPreset).id,
         customColor: prefs.getInt(_customKey) ?? AppearanceSettings.defaultCustom,
-        themePackId: prefs.getString(_themePackKey),
+        themePackId: storedPack == '' ? null : storedPack,
         loaded: true,
       );
     } catch (_) {
@@ -100,54 +111,41 @@ class AppearanceController extends Notifier<AppearanceSettings> {
     }
   }
 
-  /// 存在读完之后:启动后马上改的值不会被晚到的读取盖掉。
-  Future<void> _save(AppearanceSettings next, Future<void> Function(SharedPreferences prefs) write) async {
+  // 先读完旧偏好再应用操作，避免启动时用临时默认值覆盖未修改的字段。
+  Future<void> _save(AppearanceSettings Function(AppearanceSettings) change) async {
     await _loaded;
-    state = next.copyWith(loaded: true);
+    final previous = state;
+    final next = change(previous);
+    state = next;
     try {
-      await write(await SharedPreferences.getInstance());
+      final prefs = await SharedPreferences.getInstance();
+      // 单独换包或切到壁纸也要记住原预设，否则重启会按旧安装回退到雾蓝。
+      await Future.wait([
+        if (prefs.getString(_presetKey) != next.presetId) prefs.setString(_presetKey, next.presetId),
+        if (prefs.getString(_sourceKey) != next.source.name) prefs.setString(_sourceKey, next.source.name),
+        if (next.customColor != previous.customColor) prefs.setInt(_customKey, next.customColor),
+        if (next.themePackId case final id?)
+          prefs.setString(_themePackKey, id)
+        else if (prefs.containsKey(_themePackKey))
+          prefs.remove(_themePackKey),
+      ]);
     } catch (_) {
       // Kept for this run only.
     }
   }
 
   Future<void> selectPreset(String id) =>
-      _save(state.copyWith(source: AccentSource.preset, presetId: id, clearThemePack: true), (p) async {
-        await p.setString(_sourceKey, AccentSource.preset.name);
-        await p.setString(_presetKey, id);
-        await p.remove(_themePackKey);
-      });
+      _save((s) => s.copyWith(source: AccentSource.preset, presetId: id, clearThemePack: true));
 
-  /// 选中自定义;[color] 给了就同时换颜色(色相条、推荐色)。
   Future<void> selectCustom([int? color]) =>
-      _save(state.copyWith(source: AccentSource.custom, customColor: color, clearThemePack: true), (p) async {
-        await p.setString(_sourceKey, AccentSource.custom.name);
-        if (color != null) await p.setInt(_customKey, color);
-        await p.remove(_themePackKey);
-      });
+      _save((s) => s.copyWith(source: AccentSource.custom, customColor: color, clearThemePack: true));
 
-  Future<void> selectWallpaper() => _save(
-    state.copyWith(source: AccentSource.wallpaper, clearThemePack: true),
-    (p) async {
-      await p.setString(_sourceKey, AccentSource.wallpaper.name);
-      await p.remove(_themePackKey);
-    },
-  );
+  Future<void> selectWallpaper() => _save((s) => s.copyWith(source: AccentSource.wallpaper, clearThemePack: true));
 
-  /// 启用或退出主题包(传 null 回到常规玻璃主题)。
-  Future<void> selectThemePack(String? id) => _save(
-    state.copyWith(themePackId: id, clearThemePack: id == null),
-    (p) async {
-      if (id == null || id.isEmpty) {
-        await p.remove(_themePackKey);
-      } else {
-        await p.setString(_themePackKey, id);
-      }
-    },
-  );
+  Future<void> selectThemePack(String? id) =>
+      _save((s) => s.copyWith(themePackId: id, clearThemePack: id == null || id.isEmpty));
 
-  /// 关掉跟随壁纸:回到上一次的预设。
-  Future<void> leaveWallpaper() => selectPreset(state.presetId);
+  Future<void> leaveWallpaper() => _save((s) => s.copyWith(source: AccentSource.preset, clearThemePack: true));
 }
 
 final appearanceProvider = NotifierProvider<AppearanceController, AppearanceSettings>(AppearanceController.new);

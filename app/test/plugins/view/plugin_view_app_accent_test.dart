@@ -47,10 +47,12 @@ Map<String, Object?> _view() => {
 void main() {
   tearDown(() => DshUiAppAccent.set(DshUiAppAccent.fallback));
 
-  test("the default is the app's default palette, 雾蓝", () {
-    expect(DshUiAppAccent.fallback, _rgb(AppAccent.mist.seed));
+  test("the default is the app's default palette, inkfly emerald", () {
+    expect(DshUiAppAccent.fallback, _rgb(AppAccent.inkflyEmerald.seed));
     final view = (parsePluginView(_view()) as DshUiParsed).view;
-    expect(view.styles[view.root.path]!.accent.light, _rgb(AppAccent.mist.seed), reason: 'already ≥ 4.5:1 on the light surface');
+    final accent = view.styles[view.root.path]!.accent;
+    expect(dshUiContrast(accent.light, DshUiPluginPalette.surface.light), greaterThanOrEqualTo(4.5));
+    expect(dshUiContrast(accent.dark, DshUiPluginPalette.surface.dark), greaterThanOrEqualTo(4.5));
   });
 
   test('a palette change re-parses the same view object with the new accent', () {

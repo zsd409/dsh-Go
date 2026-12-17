@@ -96,7 +96,9 @@ class FakeWebViewController extends PlatformWebViewController {
   int goBacks = 0;
 
   @override
-  Future<bool> canGoBack() async => history > 0;
+  Future<bool> canGoBack() async => pendingHistory ?? Future.value(history > 0);
+
+  Future<bool>? pendingHistory;
 
   @override
   Future<void> goBack() async {

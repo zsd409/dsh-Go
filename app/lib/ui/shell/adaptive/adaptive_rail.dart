@@ -11,14 +11,16 @@ import '../../../state/connection_state.dart' show hostNameProvider;
 import '../../../state/hosts_state.dart' show activeHostProvider;
 import '../../chat/chat_header.dart';
 import '../../common/status_dot.dart';
+import '../../inkfly/inkfly_tokens.dart';
 import '../../remote/host_status.dart';
 import '../../theme/app_icons.dart';
 import '../page_frame.dart' show GlassIconButton;
 import 'adaptive_layout.dart';
 
 /// The rail: ≡ (the whole list) and search on top, level with the chat
-/// header's keys; the host, 网页版 and 设置 at the bottom, level with the
-/// composer's lower edge — the same three the drawer's identity bar holds.
+/// header's keys; the host, Inkfly 空间, 网页版 and 设置 at the bottom, level
+/// with the composer's lower edge — the same three the drawer's identity bar
+/// holds, plus the Inkfly hub.
 ///
 /// ```
 ///  (≡)  ( 修复登录重复提交 )
@@ -37,6 +39,7 @@ class AdaptiveRail extends ConsumerWidget {
     required this.menuTooltip,
     required this.onSearch,
     required this.onHost,
+    required this.onInkfly,
     required this.onWeb,
     required this.onSettings,
   });
@@ -45,6 +48,7 @@ class AdaptiveRail extends ConsumerWidget {
   final String menuTooltip;
   final VoidCallback onSearch;
   final VoidCallback onHost;
+  final VoidCallback onInkfly;
   final VoidCallback onWeb;
   final VoidCallback onSettings;
 
@@ -107,6 +111,13 @@ class AdaptiveRail extends ConsumerWidget {
                     tooltip: '$name · ${status.label}',
                     onPressed: onHost,
                     badge: StatusDot(tone: status.tone, size: 7),
+                  ),
+                  gap,
+                  GlassIconButton(
+                    key: const ValueKey('rail-inkfly'),
+                    icon: AppIcons.starProject,
+                    tooltip: const InkflyStrings(zh: 'Inkfly 空间', en: 'Inkfly Space').of(context),
+                    onPressed: onInkfly,
                   ),
                   gap,
                   GlassIconButton(

@@ -46,6 +46,9 @@ class WebViewPage extends StatefulWidget {
     this.openTarget,
     this.leading,
     this.root = false,
+    this.embedded = false,
+    this.active = true,
+    this.showChrome = true,
     this.link,
     this.onSession,
   });
@@ -93,6 +96,18 @@ class WebViewPage extends StatefulWidget {
   /// The page is the app's home (网页模式): back leaves the app once the page
   /// has nowhere to go back to, as on the native home ([WebBackDispatcher]).
   final bool root;
+
+  /// Draw only the page content, without this widget's own [Scaffold], for an
+  /// enclosing tab container that owns the chrome.
+  final bool embedded;
+
+  /// Whether this page owns system back. Hidden tabs in an [IndexedStack] pass
+  /// false so they neither block the route nor consume a back press.
+  final bool active;
+
+  /// Show the floating page controls. Embedded tabs that own their navigation
+  /// pass false to keep only the page content.
+  final bool showChrome;
 
   /// Lets the caller act on the live page (open a target, fill the composer).
   final DshWebLink? link;
@@ -239,6 +254,7 @@ class WebPageInsets {
     required double keyboard,
     required bool dshWeb,
     required bool adapt,
+    bool showChrome = true,
   }) {
     final typing = keyboard > 0;
     final gesture = math.max(padding.bottom, WebChromeMetrics.gestureFloor);
@@ -246,7 +262,7 @@ class WebPageInsets {
     if (!dshWeb) {
       // The page's content starts where the feather runs out, fully clear at
       // rest. Its sides are the WebView's own bounds (see [WebViewPage]).
-      final fade = topChrome + 24;
+      final fade = showChrome ? topChrome + 24 : padding.top;
       final bottom = typing ? 0.0 : gesture;
       return WebPageInsets(chrome: WebChrome.bar, rootTop: fade, layerTop: fade, bottom: bottom, rootBottom: bottom);
     }
@@ -1056,7 +1072,7 @@ class _WebViewPageState extends State<WebViewPage> {
     canGoBack: () => _gone ? Future.value(false) : _controller.canGoBack(),
     goBack: () => _controller.goBack(),
     leave: _leave,
-    isActive: () => mounted,
+    isActive: () => mounted && widget.active && (ModalRoute.isCurrentOf(context) ?? true),
   );
 
   Future<void> _back() => _backs.press();
@@ -1093,6 +1109,7 @@ class _WebViewPageState extends State<WebViewPage> {
       keyboard: keyboard,
       dshWeb: widget.dshWeb,
       adapt: widget._adapt,
+      showChrome: widget.showChrome,
     );
     // DSH Web lifts its root above the keyboard; other pages shrink above it.
     final shrink = widget.dshWeb ? 0.0 : keyboard;
@@ -1102,103 +1119,107 @@ class _WebViewPageState extends State<WebViewPage> {
     }
     final fadeHeight = insets.rootTop;
 
+    final body = Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          // DSH Web pads its own root (its backgrounds run under a
+          // cutout); other sites stay out of the cutout and the side
+          // navigation bar, fixed headers and footers included.
+          padding: widget.dshWeb
+              ? EdgeInsets.zero
+              : EdgeInsets.only(left: padding.left, right: padding.right, bottom: shrink),
+          // A dead WebView leaves the tree; a reopen is a new one.
+          child: _gone
+              ? const SizedBox.expand()
+              : WebViewWidget(key: ValueKey(_generation), controller: _controller),
+        ),
+        // No divider: the page colour fades in behind the controls.
+        if (!widget.dshWeb && widget.showChrome)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: fadeHeight,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: featherFade(
+                    color: bg,
+                    height: fadeHeight,
+                    solidUntil: padding.top + WebChromeMetrics.barHeight / 2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        // Under the controls: the way back stays where it always is.
+        if (_gone)
+          Positioned.fill(
+            child: ColoredBox(
+              color: bg,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  padding.left,
+                  insets.chromeBottom(padding),
+                  padding.right,
+                  insets.layerBottom + shrink,
+                ),
+                child: RendererGone(label: context.l10n.webPageClosed, onReopen: _reopen),
+              ),
+            ),
+          )
+        else if (_error case final error?)
+          Positioned.fill(
+            child: ColoredBox(
+              color: bg,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  padding.left,
+                  insets.chromeBottom(padding),
+                  padding.right,
+                  insets.layerBottom + shrink,
+                ),
+                child: _LoadError(detail: error, onRetry: () => unawaited(_controller.loadRequest(widget.url))),
+              ),
+            ),
+          ),
+        if (_loading)
+          Positioned(
+            top: padding.top,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(
+              value: _progress <= 0 ? null : _progress / 100,
+              minHeight: 2,
+              borderRadius: BorderRadius.zero,
+              backgroundColor: Colors.transparent,
+            ),
+          ),
+        if (widget.showChrome)
+          switch (insets.chrome) {
+            WebChrome.seat => _seatControls(padding),
+            WebChrome.inline => _inlineControls(padding, hidden: insets.compact),
+            WebChrome.side => _sideControls(padding),
+            WebChrome.bar => _bar(context, padding),
+          },
+      ],
+    );
     return PopScope(
-      canPop: false,
+      canPop: !widget.active,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_back());
+        if (!didPop && widget.active) unawaited(_back());
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: dshSystemOverlay(ThemeData.estimateBrightnessForColor(bg)),
-        child: Scaffold(
-          backgroundColor: bg,
-          // The keyboard never resizes the page as it slides ([WebKeyboard]).
-          resizeToAvoidBottomInset: false,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              Padding(
-                // DSH Web pads its own root (its backgrounds run under a
-                // cutout); other sites stay out of the cutout and the side
-                // navigation bar, fixed headers and footers included.
-                padding: widget.dshWeb
-                    ? EdgeInsets.zero
-                    : EdgeInsets.only(left: padding.left, right: padding.right, bottom: shrink),
-                // A dead WebView leaves the tree; a reopen is a new one.
-                child: _gone
-                    ? const SizedBox.expand()
-                    : WebViewWidget(key: ValueKey(_generation), controller: _controller),
+        child: widget.embedded
+            ? Material(color: bg, child: body)
+            : Scaffold(
+                backgroundColor: bg,
+                // The keyboard never resizes the page as it slides ([WebKeyboard]).
+                resizeToAvoidBottomInset: false,
+                body: body,
               ),
-              // No divider: the page colour fades in behind the controls.
-              if (!widget.dshWeb)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: fadeHeight,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: featherFade(
-                          color: bg,
-                          height: fadeHeight,
-                          solidUntil: padding.top + WebChromeMetrics.barHeight / 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              // Under the controls: the way back stays where it always is.
-              if (_gone)
-                Positioned.fill(
-                  child: ColoredBox(
-                    color: bg,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        padding.left,
-                        insets.chromeBottom(padding),
-                        padding.right,
-                        insets.layerBottom + shrink,
-                      ),
-                      child: RendererGone(label: context.l10n.webPageClosed, onReopen: _reopen),
-                    ),
-                  ),
-                )
-              else if (_error case final error?)
-                Positioned.fill(
-                  child: ColoredBox(
-                    color: bg,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        padding.left,
-                        insets.chromeBottom(padding),
-                        padding.right,
-                        insets.layerBottom + shrink,
-                      ),
-                      child: _LoadError(detail: error, onRetry: () => unawaited(_controller.loadRequest(widget.url))),
-                    ),
-                  ),
-                ),
-              if (_loading)
-                Positioned(
-                  top: padding.top,
-                  left: 0,
-                  right: 0,
-                  child: LinearProgressIndicator(
-                    value: _progress <= 0 ? null : _progress / 100,
-                    minHeight: 2,
-                    borderRadius: BorderRadius.zero,
-                    backgroundColor: Colors.transparent,
-                  ),
-                ),
-              switch (insets.chrome) {
-                WebChrome.seat => _seatControls(padding),
-                WebChrome.inline => _inlineControls(padding, hidden: insets.compact),
-                WebChrome.side => _sideControls(padding),
-                WebChrome.bar => _bar(context, padding),
-              },
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dsh_app/plugins/seams/slot_catalog.dart';
+import 'package:dsh_app/themes/accent.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,9 +99,7 @@ void main() {
   });
 
   test('accent presets are the app\'s presets', () {
-    final accent = File('$appDir/lib/themes/accent.dart').readAsStringSync();
-    final match = RegExp(r'static const presets = \[([^\]]*)\]').firstMatch(accent)!;
-    expect(match.group(1)!.split(',').map((s) => s.trim()), UiSchema.accentPresets);
+    expect(AppAccent.presets.map((preset) => preset.id), UiSchema.accentPresets);
   });
 
   test('the manifest lists every bundled file and SKILL.md is a valid managed skill', () async {
@@ -113,11 +112,11 @@ void main() {
 
     final bundle = await loadUiSkillBundle(readAssetFromDisk);
     expect(bundle.files.keys, unorderedEquals(files.values));
-    final skill = bundle.skillMd;
+    final skill = bundle.skillMd.replaceAll('\r\n', '\n');
     expect(skill.split('\n').first, '---', reason: 'DSH ignores a skill whose first line is not ---');
     expect(RegExp(r'^name: dsh-go-ui$', multiLine: true).hasMatch(skill), isTrue);
     expect(RegExp(r'^description: \S', multiLine: true).hasMatch(skill), isTrue);
-    expect(isManagedUiSkill(skill), isTrue);
+    expect(isManagedUiSkill(bundle.skillMd), isTrue);
     expect(isManagedUiSkill(skill.replaceFirst(RegExp(r'^# dsh-go:managed.*\n', multiLine: true), '')), isFalse);
   });
 

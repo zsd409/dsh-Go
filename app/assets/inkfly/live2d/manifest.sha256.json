@@ -1,0 +1,297 @@
+{
+  "version": 1,
+  "totalFiles": 58,
+  "totalBytes": 6405052,
+  "files": [
+    {
+      "path": "assets/index-3eb-pdMz.js",
+      "sha256": "a216aea565d0f39c339849c90967ecfffa259e3d507d2b7e9c59e8541be254d9",
+      "bytes": 262702
+    },
+    {
+      "path": "assets/index-DC945Cqk.css",
+      "sha256": "ac9b17adc33859c43c3ab96ae5f1896970fe3a37fd4d48bfd41a5cbec408a5f9",
+      "bytes": 8586
+    },
+    {
+      "path": "index.html",
+      "sha256": "168e535911d3a2de6c1642aac25f48e773d73988e7722711f7a3027afc743c3e",
+      "bytes": 573
+    },
+    {
+      "path": "rig/parts/ahoge.png",
+      "sha256": "5147ec54aae51f722110ad9f3e700c453ecd7bb94f248a4f60589b152ee30ad8",
+      "bytes": 188
+    },
+    {
+      "path": "rig/parts/arm_L.png",
+      "sha256": "ee6480a437fe5de79c780ae5b9696d5c786cac7e1c3cdd1630d245c69aa3c166",
+      "bytes": 115050
+    },
+    {
+      "path": "rig/parts/arm_R.png",
+      "sha256": "b8741576d44efe499b0fe60a8aae9a3f3f006fae6ad644c53c16aaa20ce886af",
+      "bytes": 60718
+    },
+    {
+      "path": "rig/parts/back_hair.png",
+      "sha256": "bf9c90af310c345a03bf2bdcee620a61e1e3e494fdcff31485e2473dc6fe9c9d",
+      "bytes": 602454
+    },
+    {
+      "path": "rig/parts/blush.png",
+      "sha256": "7d2e08e2d50f038f342f421eaf4a7c8f59ac8c7f7a3c9e3a6dc3bc9f52c894ba",
+      "bytes": 2111
+    },
+    {
+      "path": "rig/parts/body_torso.png",
+      "sha256": "4f18b06c706b05549ccf663f9de47af927a256bf10282de003a58179fe310980",
+      "bytes": 97866
+    },
+    {
+      "path": "rig/parts/brow_L.png",
+      "sha256": "379e6e1dfcc9ffe94d38a02fa70b82759abb1471b004b5b8440889c00c36e89f",
+      "bytes": 5804
+    },
+    {
+      "path": "rig/parts/brow_R.png",
+      "sha256": "8452c769a9649973eb089c6fd3c0663f285ecd9d953cc34f5051505213cfc253",
+      "bytes": 5205
+    },
+    {
+      "path": "rig/parts/eye_L_closed.png",
+      "sha256": "4f8bd654daf3702177c1af228ff8cdb262752e22c2fb7522e6a699d931242c1a",
+      "bytes": 4701
+    },
+    {
+      "path": "rig/parts/eye_L_crease.png",
+      "sha256": "444369b6771dbc130c8cb5b1b22e9ecca5c64d9e69cd3d583fb99ce35a61ae49",
+      "bytes": 3238
+    },
+    {
+      "path": "rig/parts/eye_L_highlight_main.png",
+      "sha256": "6d5c9c05425d75699529a7afdea2892e29c8bf5cadf4ac2fe215b8b21e699cbb",
+      "bytes": 97
+    },
+    {
+      "path": "rig/parts/eye_L_highlight_sub.png",
+      "sha256": "f20006785a46df4c3e70a279a3fc009b5f9f2e4a46db467776683bc0b2e44294",
+      "bytes": 95
+    },
+    {
+      "path": "rig/parts/eye_L_iris.png",
+      "sha256": "d7ea5eecdb1f391aac39b5bceb2378f27727bdc51ab1233dfda2c17672b284a6",
+      "bytes": 3084
+    },
+    {
+      "path": "rig/parts/eye_L_lashes_lower.png",
+      "sha256": "d616be3d05e336fd6fd2045ba4526acded33a7d76a5700a6938b77379d6c4aec",
+      "bytes": 2749
+    },
+    {
+      "path": "rig/parts/eye_L_lashes_upper.png",
+      "sha256": "76a8fc72621e0c253935d92c6dba47de2fdc15c26af08aac6e5a223d6e2fe884",
+      "bytes": 5122
+    },
+    {
+      "path": "rig/parts/eye_L_sclera.png",
+      "sha256": "d167dd143f8f75dc60bcd150d87b81ebdf6a5f645418d0080e6398d73a1ca91a",
+      "bytes": 740
+    },
+    {
+      "path": "rig/parts/eye_L_starry.png",
+      "sha256": "b54a36c874e19531348b0d2c04fdd3c3c0d6a72fa7966cc6fdeee00bb2dde4b7",
+      "bytes": 147
+    },
+    {
+      "path": "rig/parts/eye_R_closed.png",
+      "sha256": "c7e300d1df54fe76cbe21078ff1d61b39a1800131421ff4c5caab38f6d53cd1c",
+      "bytes": 4824
+    },
+    {
+      "path": "rig/parts/eye_R_crease.png",
+      "sha256": "a1f53b231143ec466e876a3ad34e42568ce22a33593b92a145b2d4d194bfc233",
+      "bytes": 2774
+    },
+    {
+      "path": "rig/parts/eye_R_highlight_main.png",
+      "sha256": "6d5c9c05425d75699529a7afdea2892e29c8bf5cadf4ac2fe215b8b21e699cbb",
+      "bytes": 97
+    },
+    {
+      "path": "rig/parts/eye_R_highlight_sub.png",
+      "sha256": "f20006785a46df4c3e70a279a3fc009b5f9f2e4a46db467776683bc0b2e44294",
+      "bytes": 95
+    },
+    {
+      "path": "rig/parts/eye_R_iris.png",
+      "sha256": "0ecf0bbee8fb688db2fb3e5826a1e8a469e53a3a6d13f28484b622694a964dfb",
+      "bytes": 3255
+    },
+    {
+      "path": "rig/parts/eye_R_lashes_lower.png",
+      "sha256": "5eda1be191a18db9353b4c1206a75158d4ba192304fc3229e9601793f91299f0",
+      "bytes": 2752
+    },
+    {
+      "path": "rig/parts/eye_R_lashes_upper.png",
+      "sha256": "f655c08fe702fc6f499613ffe3be75092df1a73d4a9f4e0d27af5aa94e4ce4e6",
+      "bytes": 4692
+    },
+    {
+      "path": "rig/parts/eye_R_sclera.png",
+      "sha256": "589ccd9f5a2c10d26d0f7e2b8012daa871186cc15c1dd08c3432d5b12090d4bc",
+      "bytes": 657
+    },
+    {
+      "path": "rig/parts/eye_R_starry.png",
+      "sha256": "b54a36c874e19531348b0d2c04fdd3c3c0d6a72fa7966cc6fdeee00bb2dde4b7",
+      "bytes": 147
+    },
+    {
+      "path": "rig/parts/face_base.png",
+      "sha256": "d23a8d87ba079b95f51d9d6b8c97f6474ead47c8766086e739da0d25d859d05b",
+      "bytes": 32885
+    },
+    {
+      "path": "rig/parts/hair_bangs.png",
+      "sha256": "baaaffddb27c00a2d607c0b35f43ac1f16597aa41aa64b4e29909ce084711fb5",
+      "bytes": 38261
+    },
+    {
+      "path": "rig/parts/hair_side_L.png",
+      "sha256": "765035059304b1b516074a21ed9336c4268f5966254c0ecc862e338f2b0a616c",
+      "bytes": 36754
+    },
+    {
+      "path": "rig/parts/hair_side_R.png",
+      "sha256": "52babcb096a958ab8d4a752063fe8b151bfc0236374aaa188ca7c98d2dee49be",
+      "bytes": 22748
+    },
+    {
+      "path": "rig/parts/head_fin_L.png",
+      "sha256": "c9d5f5bdbd6b25bddbe461414276578bce19523ad4825d9a374f26bf527f8208",
+      "bytes": 9303
+    },
+    {
+      "path": "rig/parts/head_fin_R.png",
+      "sha256": "a6923b0107330660a6aebf0cb0315f572cf1c3246fcae1c19c20759ca8b17701",
+      "bytes": 11272
+    },
+    {
+      "path": "rig/parts/legs_barefoot.png",
+      "sha256": "4c094304dbe55b7e0d4c171dec2f7c6032f5cefc5186a788d78e55bfab0e3c09",
+      "bytes": 183012
+    },
+    {
+      "path": "rig/parts/legs_heels.png",
+      "sha256": "1d9e68e80086d21453e82964bccff63bdab975c821223ba75fc6ea66639606ad",
+      "bytes": 184214
+    },
+    {
+      "path": "rig/parts/mouth_cavity.png",
+      "sha256": "f1ee7cc4591910f34771b930f3b1189269fca0b28352bb2feded8c8ca92b08ea",
+      "bytes": 491
+    },
+    {
+      "path": "rig/parts/mouth_closed.png",
+      "sha256": "736c9ff402e3ddc9072aaa6c581039580f6bc2c9a9d3722aa0cc57fc1e57fa8c",
+      "bytes": 2393
+    },
+    {
+      "path": "rig/parts/mouth_lip_open.png",
+      "sha256": "c50a3d3901ca4eb9ca5fdbe9cc1f4de51ef4f69afe1600e00c1a8936e61383e7",
+      "bytes": 325
+    },
+    {
+      "path": "rig/parts/mouth_pout.png",
+      "sha256": "4afca165321124c7623ea188d456ce200ae2e73f79a6a62ca7b861f5adf829f9",
+      "bytes": 349
+    },
+    {
+      "path": "rig/parts/mouth_teeth.png",
+      "sha256": "911d6d704bfb41dca81cc88841afcf5a24987fb3689234a14e872e438403642a",
+      "bytes": 199
+    },
+    {
+      "path": "rig/parts/mouth_tongue.png",
+      "sha256": "eaa9e2c6713de1dfb7953a777771daafeee9802f83a9095fd47a3f4caba48a7b",
+      "bytes": 350
+    },
+    {
+      "path": "rig/parts/mouth_tongue_out.png",
+      "sha256": "a6c634b1b3051bed17390f332ca8c19241d42c32ad8259524de39b83e88b194d",
+      "bytes": 542
+    },
+    {
+      "path": "rig/parts/neck_shadow.png",
+      "sha256": "4cff0dc47dc31d4c6b17a8889649e0830db7db0ef138ea7f0e8f2ee9a77388e8",
+      "bytes": 2498
+    },
+    {
+      "path": "rig/parts/nose.png",
+      "sha256": "c628280e76c5a81c92b40ab36170cbe72923d64311cdff4a66232518422f398f",
+      "bytes": 1389
+    },
+    {
+      "path": "rig/parts/prop_fan_R.png",
+      "sha256": "5483db993b2e9167ef4556cb56000d38b79c8fbd6b9ffe615d694c8133854138",
+      "bytes": 64052
+    },
+    {
+      "path": "rig/parts/prop_float_butterflies.png",
+      "sha256": "e93bd7f4e9f9c396de143806d4ab0833292294665ab6adba9ecee557297ae19b",
+      "bytes": 47268
+    },
+    {
+      "path": "rig/parts/prop_float_moon.png",
+      "sha256": "a9afb2f7f341f8ad47c9ea5f8aaef61ce64241eac1196f29246871dd52e80ea7",
+      "bytes": 21946
+    },
+    {
+      "path": "rig/parts/prop_magic_circle.png",
+      "sha256": "dd405ac0f4f916a3a60ac412de759198de6a85957b7d96659d62849101cbef68",
+      "bytes": 121182
+    },
+    {
+      "path": "rig/parts/skirt_back.png",
+      "sha256": "780ac7c6c9b20e19158744be9c94319c9271b5eb453bc9cd5a25f3f6a5dd7b2b",
+      "bytes": 441885
+    },
+    {
+      "path": "rig/parts/skirt_front.png",
+      "sha256": "ff1028f0b44725bf91879e03d1ba3dea074526349f0aea88cc15ef72d56cbac6",
+      "bytes": 662726
+    },
+    {
+      "path": "rig/parts/whale_tail.png",
+      "sha256": "1c7cc089e526216d505a75d38df40e395b92a703f8db65f90dce356c18792256",
+      "bytes": 77248
+    },
+    {
+      "path": "rig/parts/witch_hat.png",
+      "sha256": "7a47f860232ba82ff076816aac5900a8bea5ba10dc00c26e6f7751609bc78952",
+      "bytes": 360932
+    },
+    {
+      "path": "rig/qa_restack_barefoot.png",
+      "sha256": "37e5f543063ebbe9c847ff3f02617c4a8e535ab1a96fc8b089477cccc135796b",
+      "bytes": 731498
+    },
+    {
+      "path": "rig/qa_restack_hatless_barefoot.png",
+      "sha256": "84987433b06c6b4c0447dfc49a44e4ec30bc6c8dfcbbe259d4d3122c0a114305",
+      "bytes": 989874
+    },
+    {
+      "path": "rig/qa_restack_heels.png",
+      "sha256": "f7b23fc65d5237e7e04acfec02baa5e481301023093e9475de1b640a51480b7d",
+      "bytes": 1135406
+    },
+    {
+      "path": "rig/rig.json",
+      "sha256": "f68817c2f7e0379ad959acb328da5f1c2dd8ebe89b4f7de800e07929680843de",
+      "bytes": 23527
+    }
+  ]
+}

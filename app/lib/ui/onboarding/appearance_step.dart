@@ -12,7 +12,7 @@ import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 import 'onboarding_scaffold.dart';
 
-/// Light or dark and one of the six palettes, the same pickers as 设置 › 主题;
+/// Light or dark and one of the palettes, the same pickers as 设置 › 主题;
 /// on a low-end phone, also whether to stay in 轻量模式 (on by default there).
 ///
 /// ```
@@ -20,7 +20,7 @@ import 'onboarding_scaffold.dart';
 ///      随时可以在设置里更改
 ///   ╭──────────────────────────────────╮
 ///   │  [浅色]   [深色]   [跟随系统]       │
-///   │   ●   ●   ●   ●   ●   ●          │
+///   │   ●  ●  ●  ●  ●  ●  ●           │
 ///   ╰──────────────────────────────────╯
 ///   ╭──────────────────────────────────╮   low-end phones only
 ///   │  轻量模式                    (●)  │

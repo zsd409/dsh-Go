@@ -104,7 +104,7 @@ void main() {
       });
     }
 
-    testWidgets('first-run six-palette row keeps its fixed height at 320/1.3 ($language)', (tester) async {
+    testWidgets('first-run palette grid keeps its fixed height at 320/1.3 ($language)', (tester) async {
       var completed = false;
       final container = await _pump(
         tester,
@@ -115,7 +115,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       final rings = _rings(tester, custom: false);
-      expect(rings.map((r) => r.center.dy).toSet(), hasLength(1));
+      expect(rings.map((r) => r.center.dy).toSet().length, greaterThan(1));
       expect(_choice(appL10n.pluginsCustomColor), findsNothing);
       final preset = AppAccent.presets.last;
       await tester.tap(_choice(preset.label));

@@ -17,7 +17,7 @@ import 'palette.dart';
 /// ## 推导规则(OKLCH,所有色相同一把尺子)
 ///
 /// DeepSeek 品牌蓝 `#4D6BFE` 是 OKLCH(0.59, 0.22, 270):饱和度几乎顶格,
-/// 大面积看久了刺眼。默认 [mist] 保留它的色相(267°),彩度压到 0.125,
+/// 大面积看久了刺眼。原默认 [mist] 保留它的色相(267°),彩度压到 0.125,
 /// 明度 0.53,白字 5.39。其余每套只换色相和彩度,明度沿用:
 ///
 /// | 角色 | 明度 L | 彩度(× 强调彩度) |
@@ -30,7 +30,7 @@ import 'palette.dart';
 /// | containerDark / onContainerDark | 0.361 / 0.909 | 0.51 / 0.24 |
 /// | bubbleDark / glowDark | 0.314 / 0.52 | 0.29 / 0.72 |
 ///
-/// - 浅色主色上用白字(≥ 4.5),深色主色上用同色相的深墨字(≥ 7)。
+/// - 浅色主色默认配白字(≥ 4.5),较亮的主色可提供 `onSeed` 深墨字;深色主色用同色相的深墨字(≥ 7)。
 /// - 中性色:雾蓝那条中性色阶原样转到 [tintHue],彩度乘 [tintChroma]
 ///   (见 `NeutralTones`)。明度不动,所以各级文字的对比度不随配色变。
 /// - [haze]:页面左下角那团光,配主色的邻近色,给玻璃一点可透的颜色。
@@ -41,6 +41,7 @@ class AppAccent {
   const AppAccent({
     required this.id,
     this._label,
+    this.onSeed = const Color(0xFFFFFFFF),
     required this.seed,
     required this.pressed,
     required this.container,
@@ -63,12 +64,15 @@ class AppAccent {
   /// 持久化键:预设名,或 [customId] / [wallpaperId]。
   final String id;
 
+  static const inkflyEmeraldId = 'inkfly_emerald';
+
   /// 设置页展示名。
   final String? _label;
 
   String get label =>
       _label ??
       switch (id) {
+        inkflyEmeraldId => AppLocale.isEnglish ? 'Inkfly Emerald' : '墨羽青翡',
         'mist' => appL10n.phoneAccentMist,
         'daiqing' => appL10n.phoneAccentDaiqing,
         'dusk' => appL10n.phoneAccentDusk,
@@ -78,8 +82,11 @@ class AppAccent {
         _ => appL10n.phoneAccentCustom,
       };
 
-  /// 浅色主色(色板上显示的颜色)。白字 ≥ 4.5。
+  /// 浅色主色(色板上显示的颜色)。默认配白字 ≥ 4.5；较亮的青绿主色可覆盖此值。
   final Color seed;
+
+  /// 浅色主色上的文字。
+  final Color onSeed;
 
   /// 浅色按下态。
   final Color pressed;
@@ -114,15 +121,36 @@ class AppAccent {
   final Color haze;
   final Color hazeDark;
 
-  /// 浅色主色上的文字。所有配色都是白字。
-  Color get onSeed => const Color(0xFFFFFFFF);
-
   /// 按亮度取主色。
   Color seedFor(Brightness brightness) => brightness == Brightness.dark ? seedDark : seed;
 
   // ══ 预设 ══════════════════════════════════════════════════════════════
 
-  /// 默认:雾蓝。DeepSeek 色相,低彩度。
+  /// 默认:墨羽青翡。浅色青绿配深墨字，深色以提亮翡翠作主色。
+  static const inkflyEmerald = AppAccent(
+    id: inkflyEmeraldId,
+    onSeed: Color(0xFF000B08),
+    seed: Color(0xFF0F8A67),
+    pressed: Color(0xFF0B7053),
+    container: Color(0xFFDAF0EA),
+    onContainer: Color(0xFF0B3D30),
+    bubble: Color(0xFFDDF2EB),
+    glow: Color(0xFF7AD7BA),
+    // 比 ThemePack 的 #10B981 略收彩度，避免强调色超过 maxChroma。
+    seedDark: Color(0xFF35B48A),
+    pressedDark: Color(0xFF34D399),
+    onSeedDark: Color(0xFF04231A),
+    containerDark: Color(0xFF123B30),
+    onContainerDark: Color(0xFFD8F3EA),
+    bubbleDark: Color(0xFF122B25),
+    glowDark: Color(0xFF0F8A67),
+    tintHue: 186,
+    tintChroma: 0.55,
+    haze: Color(0xFFA1C5C0),
+    hazeDark: Color(0xFF4F6F6A),
+  );
+
+  /// 雾蓝。DeepSeek 色相,低彩度。
   static const mist = AppAccent(
     id: 'mist',
     seed: Color(0xFF4B67B4),
@@ -259,17 +287,17 @@ class AppAccent {
   );
 
   /// 设置页里的顺序。
-  static const presets = [mist, daiqing, dusk, turquoise, amber, graphite];
+  static const presets = [inkflyEmerald, mist, daiqing, dusk, turquoise, amber, graphite];
 
   static const customId = 'custom';
   static const wallpaperId = 'wallpaper';
 
-  /// 按 [id] 取预设;未知 / 缺失回退雾蓝(向前兼容旧值)。
+  /// 按 [id] 取预设;未知 / 缺失回退墨羽青翡。
   static AppAccent preset(String? id) {
     for (final p in presets) {
       if (p.id == id) return p;
     }
-    return mist;
+    return inkflyEmerald;
   }
 
   /// 由 [ThemePack] 构造配色:支持细粒度主色、气泡色、光晕与中性色相覆盖。
@@ -281,6 +309,7 @@ class AppAccent {
         id: pack.id,
         label: displayLabel,
         seed: Color(pack.palette.seed),
+        onSeed: Color(pack.palette.light.onPrimary ?? 0xFFFFFFFF),
         pressed: const Color(0xFF873927),
         container: Color(pack.palette.light.primaryContainer ?? 0xFFF5E4DA),
         onContainer: Color(pack.palette.light.onPrimaryContainer ?? 0xFF52271D),
@@ -309,6 +338,7 @@ class AppAccent {
       id: pack.id,
       label: displayLabel,
       seed: p.light.primary != null ? Color(p.light.primary!) : derived.seed,
+      onSeed: p.light.onPrimary != null ? Color(p.light.onPrimary!) : derived.onSeed,
       pressed: derived.pressed,
       container: p.light.primaryContainer != null ? Color(p.light.primaryContainer!) : derived.container,
       onContainer: p.light.onPrimaryContainer != null ? Color(p.light.onPrimaryContainer!) : derived.onContainer,
@@ -448,12 +478,13 @@ class AppAccent {
       other is AppAccent &&
       other.id == id &&
       other.seed == seed &&
+      other.onSeed == onSeed &&
       other.seedDark == seedDark &&
       other.tintHue == tintHue &&
       other.tintChroma == tintChroma;
 
   @override
-  int get hashCode => Object.hash(id, seed, seedDark, tintHue, tintChroma);
+  int get hashCode => Object.hash(id, seed, onSeed, seedDark, tintHue, tintChroma);
 
   @override
   String toString() => 'AppAccent($id)';
