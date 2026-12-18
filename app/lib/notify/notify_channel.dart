@@ -611,8 +611,9 @@ class NotifyChannel {
 
   /// Taps on our notifications, including the one that launched the app.
   /// Listen only once [status] reported the native side: activating the
-  /// stream without one reports an error to Flutter.
-  Stream<NotifyTap> get taps => _taps
+  /// stream without one reports an error to Flutter. Both chat hosts share one
+  /// subscription to the native EventChannel.
+  late final Stream<NotifyTap> taps = _taps
       .receiveBroadcastStream()
       .map(NotifyTap.fromMap)
       .where((t) => t != null)

@@ -55,10 +55,8 @@ void main() {
     expect(find.text('正在检查'), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-load-older')), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-group-files')), findsOneWidget);
-    expect(find.byKey(const ValueKey('inkfly-group-mascot')), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-group-stop')), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-group-continue')), findsNothing);
-    expect(cloud.pollingStarts, 1);
 
     await tester.tap(find.byKey(const ValueKey('inkfly-group-stop')));
     await tester.pump();

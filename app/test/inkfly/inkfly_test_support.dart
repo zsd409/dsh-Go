@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:dsh_app/inkfly/inkfly_cloud_client.dart';
 import 'package:dsh_app/inkfly/inkfly_cloud_state.dart';
 import 'package:dsh_app/inkfly/inkfly_files_state.dart';
-import 'package:dsh_app/inkfly/inkfly_mascot_state.dart';
 import 'package:dsh_app/inkfly/inkfly_models.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
@@ -93,8 +92,6 @@ class FakeInkflyCloud extends InkflyCloudController {
   int logoutCalls = 0;
   int markAllReadCalls = 0;
   int loadOlderCalls = 0;
-  int pollingStarts = 0;
-  int pollingStops = 0;
   bool verifyResult = true;
   Object? loginError;
   Object? verifyError;
@@ -108,16 +105,6 @@ class FakeInkflyCloud extends InkflyCloudController {
 
   void emit(InkflyCloudState next) {
     state = next;
-  }
-
-  @override
-  void startPolling() {
-    pollingStarts++;
-  }
-
-  @override
-  void stopPolling() {
-    pollingStops++;
   }
 
   @override
@@ -346,28 +333,4 @@ InkflyGroupState inkflyGroup(
   inkflyGroupJson(turns, members: members, enabled: enabled, casual: casual, version: version),
 );
 
-InkflyMascotSnapshot inkflySnapshot({
-  InkflyMascotMood mood = InkflyMascotMood.idle,
-  String expression = '温柔微笑',
-  String? motion = 'fan_flutter',
-  String statusLabel = '待命中',
-  List<String> activeAgents = const [],
-  int unreadCount = 0,
-  String? latestPreview,
-  List<InkflyServerNode> nodes = const [],
-  bool isCloudRunning = false,
-}) => InkflyMascotSnapshot(
-  mood: mood,
-  expression: expression,
-  motion: motion,
-  statusLabel: statusLabel,
-  activeAgents: activeAgents,
-  unreadCount: unreadCount,
-  latestPreview: latestPreview,
-  nodes: nodes,
-  hasError: mood == InkflyMascotMood.error,
-  isBusy: isCloudRunning || mood == InkflyMascotMood.busy,
-  isCloudRunning: isCloudRunning,
-  nowHour: 14,
-);
 // ~ Inkfly

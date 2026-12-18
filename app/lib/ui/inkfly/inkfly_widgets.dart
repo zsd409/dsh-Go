@@ -1,10 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../inkfly/inkfly_cloud_client.dart';
-import '../../inkfly/inkfly_cloud_state.dart';
 import '../../inkfly/inkfly_models.dart';
 import '../common/pressable.dart';
 import '../theme/app_icons.dart';
@@ -31,52 +27,6 @@ GlassStyle inkflyCardStyle(InkflyColors colors) => GlassStyle(
   hairlineWidth: 1.0,
   rim: colors.sage.withValues(alpha: 0.14),
 );
-
-/// Dark glass for chrome floating over the moonlit Live2D stage.
-GlassStyle inkflyDarkGlassStyle({double fillAlpha = 0.56}) => GlassStyle(
-  fill: const Color(0xFF0D1716).withValues(alpha: fillAlpha),
-  fallbackFill: const Color(0xFF0D1716).withValues(alpha: fillAlpha),
-  hairline: Colors.white.withValues(alpha: 0.14),
-  hairlineWidth: 1.0,
-  rim: const Color(0xFF10B981).withValues(alpha: 0.30),
-  shadows: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 8))],
-);
-
-final _inkflyPollingLeases = <InkflyCloudController, int>{};
-
-/// Shares one polling session across every native Inkfly page on the stack.
-mixin InkflyPollingMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
-  late final InkflyCloudController _inkflyPollingCloud;
-
-  @override
-  void initState() {
-    super.initState();
-    _inkflyPollingCloud = ref.read(inkflyCloudProvider.notifier);
-    final cloud = _inkflyPollingCloud;
-    final leases = _inkflyPollingLeases[cloud] ?? 0;
-    _inkflyPollingLeases[cloud] = leases + 1;
-    if (leases == 0) {
-      scheduleMicrotask(() {
-        if (_inkflyPollingLeases.containsKey(cloud)) cloud.startPolling();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    final cloud = _inkflyPollingCloud;
-    final leases = _inkflyPollingLeases[cloud]! - 1;
-    if (leases == 0) {
-      _inkflyPollingLeases.remove(cloud);
-      scheduleMicrotask(() {
-        if (!_inkflyPollingLeases.containsKey(cloud)) cloud.stopPolling();
-      });
-    } else {
-      _inkflyPollingLeases[cloud] = leases;
-    }
-    super.dispose();
-  }
-}
 
 InkflyServerNode? inkflyNodeFor(List<InkflyServerNode> nodes, String region) {
   final target = region.toUpperCase();
@@ -239,8 +189,8 @@ class InkflyLoginCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   const InkflyStrings(
-                    zh: '登录后即可查看工作群消息、管理文件柜并和月夜魔女猫对话。',
-                    en: 'Sign in to read the work group, manage the file cabinet and chat with the witch cat.',
+                    zh: '登录后即可查看工作群消息和管理文件柜。',
+                    en: 'Sign in to read work group messages and manage the file cabinet.',
                   ).of(context),
                   textAlign: TextAlign.center,
                   style: textTheme.bodySmall?.copyWith(color: colors.textMuted, height: 1.5),

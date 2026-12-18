@@ -36,6 +36,7 @@ class InkflyGroupMessage {
         sender: json['agent'] as String,
         text: json['text'] as String,
         at: json['at'] as num,
+        isSelf: json['isSelf'] == true,
         sticker: json['sticker'] as String?,
       );
 }

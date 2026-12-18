@@ -37,7 +37,6 @@ import '../companion/companion_page.dart';
 import '../inkfly/inkfly_drawer_rows.dart';
 import '../inkfly/inkfly_files_page.dart';
 import '../inkfly/inkfly_group_page.dart';
-import '../inkfly/inkfly_mascot_page.dart';
 import '../common/app_sheet.dart';
 import '../common/empty_view.dart';
 import '../common/pressable.dart';
@@ -144,8 +143,8 @@ class SessionsDrawer extends ConsumerWidget {
       Future<void>.delayed(AppMotion.slow, onClose);
     }
 
-    void openInkfly(Widget page) {
-      unawaited(Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => page)));
+    void openInkfly(Route<void> route) {
+      unawaited(Navigator.of(context).push(route));
       // Close once the page covers us, so "back" lands on the chat.
       Future<void>.delayed(AppMotion.slow, onClose);
     }
@@ -245,9 +244,8 @@ class SessionsDrawer extends ConsumerWidget {
             Future<void>.delayed(AppMotion.slow, onClose);
           },
         ),
-      InkflyMascotDrawerRow(onTap: () => openInkfly(const InkflyMascotPage())),
-      InkflyGroupDrawerRow(onTap: () => openInkfly(const InkflyGroupPage())),
-      InkflyFilesDrawerRow(onTap: () => openInkfly(const InkflyFilesPage())),
+      InkflyGroupDrawerRow(onTap: () => openInkfly(InkflyGroupPage.route())),
+      InkflyFilesDrawerRow(onTap: () => openInkfly(MaterialPageRoute(builder: (_) => const InkflyFilesPage()))),
       // The workspace switcher (once the host's workspace list has
       // arrived) and the list's options, then the status filters. With no
       // switcher the options sit beside the search bar instead of alone on an

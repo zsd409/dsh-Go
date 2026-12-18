@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../inkfly/inkfly_alerts.dart';
 import '../../inkfly/inkfly_auth.dart';
 import '../../inkfly/inkfly_cloud_state.dart';
 import '../../inkfly/inkfly_models.dart';
@@ -24,7 +25,7 @@ class InkflyAccountPage extends ConsumerStatefulWidget {
   ConsumerState<InkflyAccountPage> createState() => _InkflyAccountPageState();
 }
 
-class _InkflyAccountPageState extends ConsumerState<InkflyAccountPage> with InkflyPollingMixin<InkflyAccountPage> {
+class _InkflyAccountPageState extends ConsumerState<InkflyAccountPage> {
   final _password = TextEditingController();
   final _passkey = TextEditingController();
   late final InkflyCookieStore _cookies;
@@ -222,6 +223,7 @@ class _InkflyAccountPageState extends ConsumerState<InkflyAccountPage> with Inkf
     final cloud = ref.watch(inkflyCloudProvider);
     final nodes = cloud.servers?.nodes ?? const <InkflyServerNode>[];
     final loggedIn = cloud.hasAuthCookie;
+    final notifications = ref.watch(inkflyNotificationsProvider);
     return AppPage.list(
       title: const InkflyStrings(zh: 'Inkfly 账号', en: 'Inkfly Account').of(context),
       actions: [
@@ -252,6 +254,20 @@ class _InkflyAccountPageState extends ConsumerState<InkflyAccountPage> with Inkf
             onVerify: () => unawaited(_verify()),
             onLogout: () => unawaited(_logout()),
           ),
+        ),
+        SwitchListTile(
+          key: const ValueKey('inkfly-group-notifications'),
+          title: Text(const InkflyStrings(zh: '工作群消息通知', en: 'Work group notifications').of(context)),
+          subtitle: Text(
+            const InkflyStrings(
+              zh: '打开 App 或后台保活期间自动接收新消息提醒；鸿蒙深度熄屏时请在系统电池设置中允许后台活动。',
+              en: 'Receive alerts while the app is open or running in the background. On HarmonyOS, allow background activity in system battery settings for deep screen-off periods.',
+            ).of(context),
+          ),
+          value: notifications.value ?? true,
+          onChanged: notifications.isLoading
+              ? null
+              : (enabled) => ref.read(inkflyNotificationsProvider.notifier).setEnabled(enabled),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

@@ -6,10 +6,12 @@ import 'package:dsh_app/state/hosts_state.dart' show secretStoreProvider;
 import 'package:dsh_app/ui/inkfly/inkfly_account_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'inkfly_test_support.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   void useTallView(WidgetTester tester) {
     tester.view.physicalSize = const Size(430, 2400);
     tester.view.devicePixelRatio = 1;
@@ -52,7 +54,6 @@ void main() {
     expect(find.text('12%'), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-open-library')), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-open-audiobooks')), findsOneWidget);
-    expect(cloud.pollingStarts, 1);
 
     await tester.tap(find.byKey(const ValueKey('inkfly-refresh')));
     await tester.pump();

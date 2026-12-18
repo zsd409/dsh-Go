@@ -33,6 +33,7 @@ import '../engine/engine_screen.dart';
 import '../engine/reset_outcome.dart';
 import '../features/all_features_page.dart';
 import '../forum/forum_link_host.dart';
+import '../inkfly/inkfly_alert_host.dart';
 import '../inkfly/inkfly_group_page.dart';
 import '../notify/background_net_host.dart';
 import '../notify/background_pause_host.dart';
@@ -268,7 +269,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   }
 
   void _openInkfly() {
-    unawaited(Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const InkflyGroupPage())));
+    unawaited(Navigator.of(context).push(InkflyGroupPage.route()));
     Future<void>.delayed(AppMotion.slow, () {
       if (!mounted) return;
       _drawer.value = 0;
@@ -313,6 +314,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   List<Widget> _backgroundHosts() => [
     // Notifications: routes taps, raises the in-app banner (draws nothing here).
     ChatAlertHost(onReveal: _revealChat),
+    InkflyAlertHost(onReveal: () => _revealChat(false)),
     // Background running cut off by the phone, or on HarmonyOS suspended with the app:
     // one line under the header (draws nothing here).
     if (ref.watch(androidSystemFeaturesProvider))

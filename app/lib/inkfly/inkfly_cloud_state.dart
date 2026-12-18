@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../state/hosts_state.dart';
 import '../state/notify_state.dart';
+import 'inkfly_alerts.dart';
 import 'inkfly_auth.dart';
 import 'inkfly_cloud_client.dart';
 import 'inkfly_files_state.dart';
@@ -101,6 +104,17 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
     return const InkflyCloudState();
   }
 
+  Future<void> restoreAuth() => _changeAccount(() async {
+    try {
+      final cookie = await _api.cookieStore.read();
+      if (ref.mounted) state = state._copy(hasAuthCookie: cookie?.isNotEmpty == true);
+    } on PlatformException {
+      // The secure store can be unavailable while the device is locked.
+    } on MissingPluginException {
+      // Some desktop builds and widget tests have no secure-store bridge.
+    }
+  });
+
   void startPolling() {
     if (!ref.mounted || state.isPolling) return;
     state = state._copy(isPolling: true);
@@ -115,7 +129,11 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
     state = state._copy(isPolling: false);
   }
 
-  void markAllRead() => state = state._copy(unreadCount: 0);
+  void markAllRead() {
+    if (state.unreadCount == 0) return;
+    state = state._copy(unreadCount: 0);
+    unawaited(ref.read(notifyChannelProvider).cancelGroup(notifyGroup(HostRef.local, inkflyGroupSessionId)));
+  }
 
   Future<void> refreshNow() => _pending ??= _refresh(_generation);
 
@@ -137,20 +155,24 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
       final previous = state;
       final alerts = <(String, String, String)>[];
       final old = previous.groupState;
-      final msg = group?.latestMessage;
       String? key;
       if (old != null && group != null) {
-        final knownTurn = old.items.where((turn) => turn.id == msg?.turnId).firstOrNull;
-        if (msg != null &&
-            msg.messageKey != old.latestMessage?.messageKey &&
-            msg.messageKey != previous.lastNotifiedKey &&
-            knownTurn?.messages.any((message) => message.messageKey == msg.messageKey) != true) {
-          key = msg.messageKey;
-          alerts.add((msg.messageKey, msg.agent, msg.text));
+        final oldestSeq = old.items.firstOrNull?.seq;
+        final known = {for (final turn in old.items) for (final msg in turn.messages) msg.messageKey};
+        for (final turn in group.items) {
+          if (turn.recalled || (oldestSeq != null && turn.seq < oldestSeq)) continue;
+          for (final msg in turn.messages) {
+            if (msg.isSelf || msg.messageKey == previous.lastNotifiedKey || !known.add(msg.messageKey)) continue;
+            key = msg.messageKey;
+            final preview = msg.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+            alerts.add((msg.messageKey, 'AI 工作群 · ${msg.agent}', preview.characters.take(140).toString()));
+          }
         }
-        final lastActive = old.activeTurn;
-        if (lastActive != null && group.items.any((turn) => turn.id == lastActive.id && turn.status == 'done')) {
-          alerts.add(('done', 'Inkfly 工作群', '任务已完成'));
+        final activeIds = {for (final turn in old.items) if (turn.isActive) turn.id};
+        for (final turn in group.items) {
+          if (turn.status == 'done' && activeIds.contains(turn.id)) {
+            alerts.add(('done:${turn.id}', 'AI 工作群', '任务已完成'));
+          }
         }
       }
       if (servers != null && previous.servers != null) {
@@ -167,28 +189,37 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
           ? null
           : List<InkflyGroupTurn>.unmodifiable(previous.turns.takeWhile((turn) => turn.seq < firstSeq));
       _failures = error == null ? 0 : (_failures + 1).clamp(1, 3);
+      final presence = ref.read(inkflyGroupPresenceProvider);
+      final viewing = presence.isViewing;
+      final received = _api.hasAuthCookie && !viewing && alerts.isNotEmpty;
       state = previous._copy(
         groupState: group,
         servers: servers,
         hasAuthCookie: _api.hasAuthCookie,
         error: error,
         clearError: error == null,
-        unreadCount: previous.unreadCount + alerts.length,
+        unreadCount: viewing ? 0 : previous.unreadCount + (received ? alerts.length : 0),
         lastNotifiedKey: key,
         olderTurns: olderTurns,
       );
+      if (!received || !await ref.read(inkflyNotificationsProvider.future).onError((_, _) => false)) return;
       for (final (id, title, text) in alerts) {
-        if (generation != _generation) return;
+        if (generation != _generation ||
+            presence.isViewing ||
+            state.unreadCount == 0 ||
+            ref.read(inkflyNotificationsProvider).value != true) {
+          return;
+        }
         final show = _notify ?? ref.read(notifyChannelProvider).show;
         await show(
           NotifyPost(
-            group: notifyGroup(HostRef.local, 'inkfly'),
+            group: notifyGroup(HostRef.local, inkflyGroupSessionId),
             key: id,
             attention: false,
             title: title,
             text: text,
             publicText: 'Inkfly 有新动态',
-            sessionId: 'inkfly',
+            sessionId: inkflyGroupSessionId,
             host: HostRef.local,
             kind: 'inkfly',
           ),
@@ -308,7 +339,7 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
     _pending = null;
     _failures = 0;
     ref.invalidate(inkflyFilesProvider);
-    state = InkflyCloudState(isPolling: state.isPolling, hasAuthCookie: _api.hasAuthCookie);
+    state = InkflyCloudState(isPolling: state.isPolling && _api.hasAuthCookie, hasAuthCookie: _api.hasAuthCookie);
     if (refresh || state.isPolling) await refreshNow();
   }
 }

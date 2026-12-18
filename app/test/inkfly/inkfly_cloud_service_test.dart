@@ -14,6 +14,7 @@ import 'package:dsh_app/state/hosts_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:share_plus/share_plus.dart';
@@ -77,6 +78,7 @@ Matcher failsWith(InkflyApiError kind) => throwsA(isA<InkflyApiException>().havi
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   late MemorySecretStore secrets;
   late InkflyCookieStore cookies;
   setUp(() {
@@ -582,13 +584,14 @@ void main() {
     });
 
     test('baseline, simultaneous events, stable keys, recalled and mark read', () async {
+      await cookies.write('sample');
       await controller.refreshNow();
       expect(posts, isEmpty);
       status = 'done';
       at++;
       online = false;
       await controller.refreshNow();
-      expect(posts.map((e) => e.key), ['t3:1:2', 'done', 'offline:HK']);
+      expect(posts.map((e) => e.key), ['t3:1:2', 'done:t3', 'offline:HK']);
       expect(current().unreadCount, 3);
       expect(current().lastNotifiedKey, 't3:1:2');
       controller.markAllRead();
@@ -601,6 +604,7 @@ void main() {
     });
 
     test('partial failure, stop includes an active id, and action recovery', () async {
+      await cookies.write('sample');
       await controller.refreshNow();
       fail = true;
       online = false;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../inkfly/inkfly_alerts.dart';
 import '../../inkfly/inkfly_cloud_state.dart';
 import '../../inkfly/inkfly_models.dart';
 import '../common/pressable.dart';
@@ -12,7 +13,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'inkfly_account_page.dart';
 import 'inkfly_files_page.dart';
-import 'inkfly_mascot_page.dart';
 import 'inkfly_tokens.dart';
 import 'inkfly_widgets.dart';
 
@@ -27,17 +27,47 @@ const _groupQuickActions = <({String key, String label})>[
 class InkflyGroupPage extends ConsumerStatefulWidget {
   const InkflyGroupPage({super.key});
 
+  static MaterialPageRoute<void> route() => MaterialPageRoute(
+    settings: const RouteSettings(name: inkflyGroupSessionId),
+    builder: (_) => const InkflyGroupPage(),
+  );
+
   @override
   ConsumerState<InkflyGroupPage> createState() => _InkflyGroupPageState();
 }
 
-class _InkflyGroupPageState extends ConsumerState<InkflyGroupPage> with InkflyPollingMixin<InkflyGroupPage> {
+class _InkflyGroupPageState extends ConsumerState<InkflyGroupPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   bool _sending = false;
+  late final InkflyGroupPresence _presence = ref.read(inkflyGroupPresenceProvider);
+  ModalRoute<dynamic>? _route;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _markReadIfViewing);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+    _presence.route = _route;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _markReadIfViewing());
+  }
+
+  void _markReadIfViewing() {
+    if (mounted && _route?.isCurrent == true && _presence.isViewing) {
+      ref.read(inkflyCloudProvider.notifier).markAllRead();
+    }
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    if (_presence.route == _route) _presence.route = null;
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -49,10 +79,6 @@ class _InkflyGroupPageState extends ConsumerState<InkflyGroupPage> with InkflyPo
 
   void _openFiles() {
     unawaited(Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const InkflyFilesPage())));
-  }
-
-  void _openMascot() {
-    unawaited(Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const InkflyMascotPage())));
   }
 
   Future<void> _refresh() async {
@@ -194,12 +220,6 @@ class _InkflyGroupPageState extends ConsumerState<InkflyGroupPage> with InkflyPo
                             icon: AppIcons.files,
                             tooltip: const InkflyStrings(zh: '文件柜', en: 'File cabinet').of(context),
                             onPressed: _openFiles,
-                          ),
-                          GlassIconButton(
-                            key: const ValueKey('inkfly-group-mascot'),
-                            icon: AppIcons.pet,
-                            tooltip: const InkflyStrings(zh: '月夜魔女猫', en: 'Moonlit Witch Cat').of(context),
-                            onPressed: _openMascot,
                           ),
                           GlassIconButton(
                             key: const ValueKey('inkfly-group-refresh'),

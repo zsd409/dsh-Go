@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../inkfly/inkfly_cloud_state.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/connection_state.dart' show hostNameProvider;
 import '../../../state/hosts_state.dart' show activeHostProvider;
@@ -66,6 +67,7 @@ class AdaptiveRail extends ConsumerWidget {
     final host = ref.watch(activeHostProvider);
     final name = ref.watch(hostNameProvider(host)) ?? (host.isLocal ? l10n.commonThisPhone : l10n.commonRemoteHost);
     final status = watchHostStatus(ref, host, showRelayPath: true);
+    final unread = ref.watch(inkflyCloudProvider.select((state) => state.unreadCount));
     const gap = SizedBox(height: AdaptiveMetrics.gap);
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -118,6 +120,9 @@ class AdaptiveRail extends ConsumerWidget {
                     icon: AppIcons.starProject,
                     tooltip: const InkflyStrings(zh: 'AI 工作群', en: 'AI Work Group').of(context),
                     onPressed: onInkfly,
+                    badge: unread == 0
+                        ? null
+                        : const StatusDot(key: ValueKey('rail-inkfly-unread'), tone: StatusTone.error, size: 7),
                   ),
                   gap,
                   GlassIconButton(

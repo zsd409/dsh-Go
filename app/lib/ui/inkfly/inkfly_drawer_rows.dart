@@ -6,23 +6,6 @@ import '../common/status_dot.dart';
 import '../theme/theme.dart';
 import 'inkfly_tokens.dart';
 
-/// The drawer's native Inkfly entries: same 44dp grid, press feedback and
-/// trailing note rhythm as CompanionDrawerRow.
-class InkflyMascotDrawerRow extends StatelessWidget {
-  const InkflyMascotDrawerRow({super.key, required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _InkflyDrawerRow(
-      title: const InkflyStrings(zh: '月夜魔女猫', en: 'Moonlit Witch Cat').of(context),
-      note: const InkflyStrings(zh: '沉浸', en: 'Live').of(context),
-      onTap: onTap,
-    );
-  }
-}
-
 class InkflyGroupDrawerRow extends ConsumerWidget {
   const InkflyGroupDrawerRow({super.key, required this.onTap});
 

@@ -27,7 +27,7 @@ class InkflyFilesPage extends ConsumerStatefulWidget {
   ConsumerState<InkflyFilesPage> createState() => _InkflyFilesPageState();
 }
 
-class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> with InkflyPollingMixin<InkflyFilesPage> {
+class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
   bool _uploading = false;
   bool _deleting = false;
 
