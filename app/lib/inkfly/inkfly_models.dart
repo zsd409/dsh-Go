@@ -26,6 +26,7 @@ class InkflyGroupMessage {
   final String? sticker;
 
   String get sender => agent;
+  bool get hasContent => text.trim().isNotEmpty || (sticker?.isNotEmpty ?? false);
   num get at => _at is num ? _at : num.parse(_at as String);
   String get messageKey => '$turnId:$msgCount:$at';
 
@@ -37,7 +38,11 @@ class InkflyGroupMessage {
         text: json['text'] as String,
         at: json['at'] as num,
         isSelf: json['isSelf'] == true,
-        sticker: json['sticker'] as String?,
+        sticker: switch (json['sticker']) {
+          final Map<String, dynamic> sticker => sticker['name'] as String?,
+          final String name => name,
+          _ => null,
+        },
       );
 }
 
@@ -165,7 +170,11 @@ class InkflyGroupState {
       (json['items'] as List).cast<Map<String, dynamic>>().map(InkflyGroupTurn.fromJson).toList()
         ..sort((a, b) => a.seq.compareTo(b.seq)),
     ),
-    members: _members(json['members'] as List),
+    members: _members(switch (json['members']) {
+      final Map<String, dynamic> members => members.keys,
+      final List names => names,
+      _ => throw const FormatException('Invalid group members'),
+    }),
     enabled: _members(json['enabled'] as List),
     relay: json['relay'] as bool,
     settings: InkflyGroupSettings.fromJson(json['settings'] as Map<String, dynamic>),

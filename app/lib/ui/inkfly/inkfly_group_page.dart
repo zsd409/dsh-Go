@@ -161,7 +161,7 @@ class _InkflyGroupPageState extends ConsumerState<InkflyGroupPage> {
     final turns = cloud.turns;
     final loggedIn = cloud.hasAuthCookie;
     final activeTurn = group?.activeTurn;
-    final onlineMembers = group?.members.length ?? 0;
+    final onlineMembers = group?.enabled.length ?? 0;
     final memberText = group == null
         ? const InkflyStrings(zh: '正在连接…', en: 'Connecting…').of(context)
         : InkflyStrings(zh: '在线成员 $onlineMembers', en: '$onlineMembers online').of(context);

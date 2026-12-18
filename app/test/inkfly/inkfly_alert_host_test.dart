@@ -134,6 +134,22 @@ void main() {
     expect(requests.where((request) => request.url.path == '/group-api/state'), hasLength(1));
   });
 
+  testWidgets('Qinglan empty placeholder alerts once when the actual reply arrives', (tester) async {
+    await mount(tester);
+    messages.add({'agent': '顾清澜', 'text': '', 'at': 2});
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(posts, isEmpty);
+    expect(container.read(inkflyCloudProvider).unreadCount, 0);
+    messages.last['text'] = '收到';
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(posts.single['text'], '收到');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(posts, hasLength(1));
+  });
+
   testWidgets('starts polling on login after a signed-out launch', (tester) async {
     await mount(tester, loggedIn: false);
     expect(requests, isEmpty);

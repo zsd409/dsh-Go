@@ -47,7 +47,7 @@ void main() {
 
     expect(find.byType(InkflyGroupPage), findsOneWidget);
     expect(find.text('AI 工作群'), findsOneWidget);
-    expect(find.text('在线成员 2'), findsOneWidget);
+    expect(find.text('在线成员 1'), findsOneWidget);
     expect(find.text('今天的节点情况'), findsOneWidget);
     expect(tester.getTopLeft(find.text('今天的节点情况')).dy, lessThan(tester.getTopLeft(find.text('再检查一下')).dy));
     expect(find.text('节点都正常'), findsOneWidget);

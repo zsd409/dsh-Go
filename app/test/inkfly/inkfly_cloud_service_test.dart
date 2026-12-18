@@ -86,6 +86,30 @@ void main() {
     cookies = InkflyCookieStore(secrets);
   });
 
+  test('Qinglan member directory and sticker objects survive the live JSON format', () {
+    final payload = groupState([
+      {
+        ...turn(1),
+        'messages': [
+          {
+            'agent': '顾清澜',
+            'text': '',
+            'at': 123.25,
+            'sticker': {'name': '挥手', 'url': '/api/stickers/hello'},
+          },
+        ],
+      },
+    ]);
+    payload['members'] = {
+      '顾清澜': ['qinglan', '私人助理', '工作组'],
+      '云': ['other', '助手'],
+    };
+    final group = InkflyGroupState.fromJson(jsonDecode(jsonEncode(payload)) as Map<String, dynamic>);
+    expect(group.members.map((m) => m.name), ['顾清澜', '云']);
+    expect(group.latestMessage!.sticker, '挥手');
+    expect(group.latestMessage!.hasContent, isTrue);
+  });
+
   test('group models retain wire fields and find the latest active and unrecalled turns independently', () {
     final group = InkflyGroupState.fromJson(
       groupState([turn(1, status: 'running'), turn(2, status: 'waiting'), turn(3, at: 42.25), turn(4, recalled: true)]),

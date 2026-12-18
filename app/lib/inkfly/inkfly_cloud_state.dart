@@ -158,17 +158,31 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
       String? key;
       if (old != null && group != null) {
         final oldestSeq = old.items.firstOrNull?.seq;
-        final known = {for (final turn in old.items) for (final msg in turn.messages) msg.messageKey};
+        // The relay reserves the message key before the first reply chunk arrives.
+        final known = {
+          for (final turn in old.items)
+            for (final msg in turn.messages)
+              if (msg.hasContent) msg.messageKey,
+        };
         for (final turn in group.items) {
           if (turn.recalled || (oldestSeq != null && turn.seq < oldestSeq)) continue;
           for (final msg in turn.messages) {
-            if (msg.isSelf || msg.messageKey == previous.lastNotifiedKey || !known.add(msg.messageKey)) continue;
+            if (!msg.hasContent ||
+                msg.isSelf ||
+                msg.messageKey == previous.lastNotifiedKey ||
+                !known.add(msg.messageKey))
+              continue;
             key = msg.messageKey;
-            final preview = msg.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+            final preview = msg.text.trim().isEmpty
+                ? '[表情:${msg.sticker}]'
+                : msg.text.replaceAll(RegExp(r'\s+'), ' ').trim();
             alerts.add((msg.messageKey, 'AI 工作群 · ${msg.agent}', preview.characters.take(140).toString()));
           }
         }
-        final activeIds = {for (final turn in old.items) if (turn.isActive) turn.id};
+        final activeIds = {
+          for (final turn in old.items)
+            if (turn.isActive) turn.id,
+        };
         for (final turn in group.items) {
           if (turn.status == 'done' && activeIds.contains(turn.id)) {
             alerts.add(('done:${turn.id}', 'AI 工作群', '任务已完成'));
