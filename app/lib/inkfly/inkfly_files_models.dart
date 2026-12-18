@@ -1,6 +1,6 @@
-enum InkflyFileFilter { all, a, b }
+enum InkflyFileFilter { all, vault, a, b }
 
-enum InkflyFileNode { a, b }
+enum InkflyFileNode { a, b, vault }
 
 class InkflyFileItem {
   const InkflyFileItem({
@@ -9,24 +9,53 @@ class InkflyFileItem {
     required this.mtime,
     required this.node,
     required this.url,
+    this.vaultId,
+    this.locked = false,
   });
 
   final String name, url;
   final int size;
   final num mtime;
   final InkflyFileNode node;
+  final String? vaultId;
+  final bool locked;
+
+  factory InkflyFileItem.fromVault(Map<String, dynamic> json) {
+    final id = json['id'] as String;
+    final filename = json['file_name'] as String?;
+    return InkflyFileItem(
+      name: filename == null || filename.isEmpty ? json['title'] as String : filename,
+      size: (json['file_size'] as num?)?.toInt() ?? 0,
+      mtime: (json['updated_at'] ?? json['created_at']) as num,
+      node: InkflyFileNode.vault,
+      vaultId: id,
+      locked: json['locked'] == true || json['encryption_mode'] == 'e2ee',
+      url: '/#/s/${Uri.encodeComponent(json['share_code'] as String? ?? id)}',
+    );
+  }
 
   factory InkflyFileItem.fromJson(Map<String, dynamic> json) => InkflyFileItem(
     name: json['name'] as String,
     size: (json['size'] as num).toInt(),
     mtime: json['mtime'] as num,
-    node: InkflyFileNode.values.byName(json['node'] as String),
+    node: switch (json['node']) {
+      'a' => InkflyFileNode.a,
+      'b' => InkflyFileNode.b,
+      _ => throw const FormatException('Unknown file node'),
+    },
     url: json['url'] as String,
   );
 }
 
 class InkflyFileListing {
-  const InkflyFileListing({required this.items, required this.a, required this.b, required this.bOnline});
+  const InkflyFileListing({
+    required this.items,
+    required this.a,
+    required this.b,
+    required this.bOnline,
+    this.missingSource,
+  });
+  final String? missingSource;
   final List<InkflyFileItem> items;
   final Object? a, b;
   final bool bOnline;

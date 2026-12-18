@@ -30,8 +30,11 @@ class InkflyFilesState {
 
   List<InkflyFileItem> get items => listing.value?.items ?? const [];
 
-  InkflyDownloadProgress? downloadFor(InkflyFileItem item) =>
-      downloads.values.where((entry) => entry.item.name == item.name && entry.item.node == item.node).firstOrNull;
+  InkflyDownloadProgress? downloadFor(InkflyFileItem item) => downloads.values
+      .where(
+        (entry) => entry.item.name == item.name && entry.item.node == item.node && entry.item.vaultId == item.vaultId,
+      )
+      .firstOrNull;
 
   InkflyFilesState _copy({
     InkflyFileFilter? filter,
@@ -76,7 +79,7 @@ class InkflyFilesController extends Notifier<InkflyFilesState> {
 
     final (listing, space) = await (
       AsyncValue.guard<InkflyFileListing?>(() => api.listFiles(filter)),
-      AsyncValue.guard<InkflyFileSpace?>(api.fetchFileSpace),
+      AsyncValue.guard<InkflyFileSpace?>(() async => filter == InkflyFileFilter.vault ? null : api.fetchFileSpace()),
     ).wait;
     if (generation == _generation && request == _listRequest) {
       state = state._copy(listing: listing, space: space);

@@ -18,8 +18,7 @@ import 'inkfly_widgets.dart';
 
 enum _FileMenuAction { open, share, delete }
 
-/// 100% native Flutter file cabinet: node filters, storage bar, upload,
-/// progress-aware downloads and a more menu, with zero WebView.
+/// A/B node files and the main site file library.
 class InkflyFilesPage extends ConsumerStatefulWidget {
   const InkflyFilesPage({super.key});
 
@@ -28,22 +27,43 @@ class InkflyFilesPage extends ConsumerStatefulWidget {
 }
 
 class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
+  late final AppLifecycleListener _lifecycle;
   bool _uploading = false;
   bool _deleting = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (ref.read(inkflyCloudProvider).hasAuthCookie) {
-        unawaited(ref.read(inkflyFilesProvider.notifier).refresh());
-      }
-    });
+    _lifecycle = AppLifecycleListener(onResume: _refreshVisible);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshVisible());
   }
 
-  void _openAccount() {
-    unawaited(Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const InkflyAccountPage())));
+  void _refreshVisible() {
+    if (!mounted || _uploading || ModalRoute.of(context)?.isCurrent != true) return;
+    if (ref.read(inkflyCloudProvider).hasAuthCookie) {
+      unawaited(ref.read(inkflyFilesProvider.notifier).refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openAccount() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const InkflyAccountPage()));
+    if (mounted && ref.read(inkflyCloudProvider).hasAuthCookie) await ref.read(inkflyFilesProvider.notifier).refresh();
+  }
+
+  Future<void> _openVault([InkflyFileItem? item]) async {
+    await openInkflySite(
+      context,
+      ref,
+      InkflySite.home,
+      fragment: item == null ? '/files' : Uri.parse(item.url).fragment,
+    );
+    if (mounted && ref.read(inkflyCloudProvider).hasAuthCookie) await ref.read(inkflyFilesProvider.notifier).refresh();
   }
 
   Future<void> _upload() async {
@@ -53,7 +73,28 @@ class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
       return;
     }
     final filter = ref.read(inkflyFilesProvider).filter;
-    final node = filter == InkflyFileFilter.b ? InkflyFileNode.b : InkflyFileNode.a;
+    final node = switch (filter) {
+      InkflyFileFilter.a => InkflyFileNode.a,
+      InkflyFileFilter.b => InkflyFileNode.b,
+      InkflyFileFilter.vault => InkflyFileNode.vault,
+      InkflyFileFilter.all => await showDialog<InkflyFileNode>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: Text(const InkflyStrings(zh: '上传到', en: 'Upload to').of(context)),
+          children: [
+            for (final target in InkflyFileNode.values)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialog, target),
+                child: Text(
+                  target == InkflyFileNode.vault ? InkflySite.home.title.of(context) : target.name.toUpperCase(),
+                ),
+              ),
+          ],
+        ),
+      ),
+    };
+    if (!mounted || node == null) return;
+    if (node == InkflyFileNode.vault) return _openVault();
     setState(() => _uploading = true);
     final messenger = ScaffoldMessenger.maybeOf(context);
     Directory? staging;
@@ -148,8 +189,12 @@ class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
           title: Text(const InkflyStrings(zh: '删除文件？', en: 'Delete file?').of(dialog)),
           content: Text(
             InkflyStrings(
-              zh: '将从文件柜永久删除「${item.name}」。',
-              en: 'This permanently removes "${item.name}" from the cabinet.',
+              zh: item.node == InkflyFileNode.vault
+                  ? '将从 Inkfly 主站永久删除「${item.name}」，分享链接也会失效。'
+                  : '将从文件柜永久删除「${item.name}」。',
+              en: item.node == InkflyFileNode.vault
+                  ? 'Permanently delete ${item.name} from Inkfly and invalidate its share link?'
+                  : 'This permanently removes "${item.name}" from the cabinet.',
             ).of(dialog),
           ),
           actions: [
@@ -193,6 +238,7 @@ class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
     });
     final space = files.space.value;
     final listing = files.listing;
+    final missing = listing.value?.missingSource;
     final labelAll = const InkflyStrings(zh: '全部', en: 'All').of(context);
     return AppPage(
       title: const InkflyStrings(zh: '文件柜', en: 'File cabinet').of(context),
@@ -228,6 +274,7 @@ class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
                         key: ValueKey('inkfly-files-filter-${filter.name}'),
                         label: switch (filter) {
                           InkflyFileFilter.all => labelAll,
+                          InkflyFileFilter.vault => InkflySite.home.shortTitle.of(context),
                           InkflyFileFilter.a => 'A',
                           InkflyFileFilter.b => 'B',
                         },
@@ -239,10 +286,18 @@ class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: _SpaceCard(space: space, colors: colors),
-              ),
+              if (missing != null)
+                TextButton(
+                  onPressed: () => unawaited(ref.read(inkflyFilesProvider.notifier).refresh()),
+                  child: Text(
+                    InkflyStrings(zh: '$missing 文件加载失败，点此重试', en: '$missing files unavailable. Retry').of(context),
+                  ),
+                ),
+              if (files.filter != InkflyFileFilter.vault)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: _SpaceCard(space: space, colors: colors),
+                ),
               if (listing.isLoading && files.items.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40),
@@ -272,7 +327,7 @@ class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
                     ),
                   ),
                 )
-              else if (files.items.isEmpty)
+              else if (files.items.isEmpty && missing == null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
                   child: Column(
@@ -309,7 +364,7 @@ class _InkflyFilesPageState extends ConsumerState<InkflyFilesPage> {
                             colors: colors,
                             progress: files.downloadFor(item),
                             onDownload: () => unawaited(_download(item)),
-                            onOpen: () => unawaited(_openFile(item)),
+                            onOpen: () => unawaited(item.locked ? _openVault(item) : _openFile(item)),
                             onShare: () => unawaited(_shareFile(item)),
                             onDelete: () => unawaited(_deleteFile(item)),
                           ),
@@ -350,7 +405,7 @@ class _SpaceCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                const InkflyStrings(zh: '存储空间', en: 'Storage').of(context),
+                const InkflyStrings(zh: 'A/B 存储空间', en: 'A/B storage').of(context),
                 style: textTheme.labelSmall?.copyWith(color: colors.textMuted),
               ),
               const Spacer(),
@@ -453,7 +508,9 @@ class _FileCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(color: colors.accentSoft, borderRadius: BorderRadius.circular(999)),
                           child: Text(
-                            '${item.node.name.toUpperCase()} 节点',
+                            item.node == InkflyFileNode.vault
+                                ? InkflySite.home.shortTitle.of(context)
+                                : '${item.node.name.toUpperCase()} 节点',
                             style: textTheme.labelSmall?.copyWith(color: colors.accent, fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -463,22 +520,28 @@ class _FileCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Pressable(
-                key: ValueKey('inkfly-file-download-${item.name}'),
-                onTap: busy ? null : onDownload,
-                scale: 0.94,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(color: colors.accentSoft, shape: BoxShape.circle),
-                  child: busy
-                      ? Padding(
-                          padding: const EdgeInsets.all(9),
-                          child: CircularProgressIndicator(strokeWidth: 2, color: colors.accent),
-                        )
-                      : Icon(AppIcons.download, size: 17, color: colors.accent),
+              if (item.locked)
+                TextButton(
+                  onPressed: onOpen,
+                  child: Text(const InkflyStrings(zh: '主站解锁', en: 'Unlock').of(context)),
+                )
+              else
+                Pressable(
+                  key: ValueKey('inkfly-file-download-${item.name}'),
+                  onTap: busy ? null : onDownload,
+                  scale: 0.94,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: colors.accentSoft, shape: BoxShape.circle),
+                    child: busy
+                        ? Padding(
+                            padding: const EdgeInsets.all(9),
+                            child: CircularProgressIndicator(strokeWidth: 2, color: colors.accent),
+                          )
+                        : Icon(AppIcons.download, size: 17, color: colors.accent),
+                  ),
                 ),
-              ),
               PopupMenuButton<_FileMenuAction>(
                 key: ValueKey('inkfly-file-menu-${item.name}'),
                 icon: Icon(AppIcons.more, size: 18, color: colors.textMuted),
@@ -499,11 +562,12 @@ class _FileCard extends StatelessWidget {
                     value: _FileMenuAction.open,
                     child: Text(const InkflyStrings(zh: '打开', en: 'Open').of(context)),
                   ),
-                  PopupMenuItem(
-                    key: ValueKey('inkfly-file-share-${item.name}'),
-                    value: _FileMenuAction.share,
-                    child: Text(const InkflyStrings(zh: '系统分享', en: 'Share').of(context)),
-                  ),
+                  if (!item.locked)
+                    PopupMenuItem(
+                      key: ValueKey('inkfly-file-share-${item.name}'),
+                      value: _FileMenuAction.share,
+                      child: Text(const InkflyStrings(zh: '系统分享', en: 'Share').of(context)),
+                    ),
                   PopupMenuItem(
                     key: ValueKey('inkfly-file-delete-${item.name}'),
                     value: _FileMenuAction.delete,

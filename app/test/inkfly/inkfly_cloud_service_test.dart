@@ -309,6 +309,8 @@ void main() {
     late Completer<void> firstChunk;
     late bool failDownload;
     late bool unknownLength;
+    int vaultStatus = 200;
+    int nodeStatus = 200;
 
     setUp(() async {
       root = await Directory.systemTemp.createTemp('inkfly-test-');
@@ -323,6 +325,36 @@ void main() {
         cookieStore: cookies,
         client: MockClient.streaming((request, body) async {
           calls.add(request);
+          if (request.url.host == 'inkfly.icu') {
+            expect(request.headers['Cookie'], 'inkfly_admin=sample');
+            expect(request.headers['X-Owner-Token'], isNull);
+            if (request.method == 'DELETE') {
+              expect(request.url.path, '/api/items/first');
+              return http.StreamedResponse(Stream.value(utf8.encode('{"ok":true}')), 200);
+            }
+            if (request.url.path.endsWith('/raw')) {
+              expect(request.url.toString(), 'https://inkfly.icu/api/items/first/raw?download=1');
+              return http.StreamedResponse(Stream.value([6, 7]), 200);
+            }
+            expect(request.url.toString(), 'https://inkfly.icu/api/items?type=file');
+            final data = {
+              'items': [
+                for (final id in ['first', 'second'])
+                  {
+                    'id': id,
+                    'share_code': id,
+                    'file_name': _file.name,
+                    'file_size': 2,
+                    'created_at': 1700000000000,
+                    'locked': id == 'second',
+                  },
+              ],
+            };
+            return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(data))), vaultStatus);
+          }
+          if (request.url.path == '/filesapi/list' && nodeStatus != 200) {
+            return http.StreamedResponse(const Stream.empty(), nodeStatus);
+          }
           expect(request.url.origin, 'https://ql.inkfly.icu');
           expect(request.headers['Cookie'], 'inkfly_admin=sample');
           expect(request.headers['X-Qinglan-Group'], isNull);
@@ -372,6 +404,38 @@ void main() {
     tearDown(() async {
       api.close();
       await root.delete(recursive: true);
+    });
+
+    test('same-name files retain their origin, access policy, and Vault item id', () async {
+      final all = await api.listFiles(InkflyFileFilter.all);
+      expect(all.items, hasLength(3));
+      expect(all.items.last.node, InkflyFileNode.b);
+      final vault = await api.listFiles(InkflyFileFilter.vault);
+      expect(vault.items.map((item) => item.vaultId), ['first', 'second']);
+      final file = File.fromUri(root.uri.resolve('vault'));
+      await api.downloadFile(vault.items.first, file);
+      expect(await file.readAsBytes(), [6, 7]);
+      await expectLater(api.downloadFile(vault.items.last, file), throwsA(isA<InkflyApiException>()));
+      await api.deleteFile(vault.items.first);
+      expect(calls.last.method, 'DELETE');
+    });
+
+    test('a failed source leaves the other visible and marked as incomplete', () async {
+      try {
+        vaultStatus = 503;
+        final nodes = await api.listFiles(InkflyFileFilter.all);
+        expect(nodes.items.single.node, InkflyFileNode.b);
+        expect(nodes.missingSource, 'Inkfly');
+        vaultStatus = 200;
+        nodeStatus = 503;
+        final vault = await api.listFiles(InkflyFileFilter.all);
+        expect(vault.items, hasLength(2));
+        expect(vault.missingSource, 'A/B');
+        vaultStatus = 503;
+        await expectLater(api.listFiles(InkflyFileFilter.all), throwsA(isA<InkflyApiException>()));
+      } finally {
+        vaultStatus = nodeStatus = 200;
+      }
     });
 
     test('filtering, space, multipart upload and optional owner token', () async {

@@ -15,9 +15,31 @@ import '../web/web_view_page.dart';
 import 'inkfly_tokens.dart';
 import 'inkfly_widgets.dart';
 
+Future<void> openInkflySite(BuildContext context, WidgetRef ref, InkflySite site, {String? fragment}) async {
+  try {
+    final store = InkflyCookieStore(ref.read(secretStoreProvider));
+    final cookie = await store.read().timeout(const Duration(seconds: 2));
+    if (cookie != null && cookie.isNotEmpty) await const InkflyCookieBridge().inject(cookie);
+  } on Object {
+    // The website also supports an independent sign-in.
+  }
+  if (!context.mounted) return;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (context) => WebViewPage(
+        url: fragment == null ? site.uri : site.uri.replace(fragment: fragment),
+        title: site.title.of(context),
+        subtitle: site.subtitle.of(context),
+        lightBackground: InkflyColors.light.bg,
+        darkBackground: InkflyColors.dark.bg,
+      ),
+    ),
+  );
+}
+
 /// 设置 › Inkfly 账号: administrator password sign-in, optional file-cabinet
 /// write passkey, HK / JD / JP node cards and full-screen entries to the
-/// single-page library and audiobook studio.
+/// Inkfly websites.
 class InkflyAccountPage extends ConsumerStatefulWidget {
   const InkflyAccountPage({super.key});
 
@@ -190,33 +212,6 @@ class _InkflyAccountPageState extends ConsumerState<InkflyAccountPage> {
     }
   }
 
-  Future<void> _openSite(InkflySite site) async {
-    try {
-      final cookie = await _cookies.read().timeout(const Duration(seconds: 2));
-      await const InkflyCookieBridge().inject(cookie);
-    } on Object {
-      // The cookie store or WebView cookie support may be unavailable; the
-      // single page still loads.
-    }
-    if (!mounted) return;
-    final title = site.title.of(context);
-    final subtitle = site.subtitle.of(context);
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => WebViewPage(
-            url: site.uri,
-            title: title,
-            subtitle: subtitle,
-            lightBackground: InkflyColors.light.bg,
-            darkBackground: InkflyColors.dark.bg,
-            dshWeb: false,
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = InkflyColors.of(context);
@@ -320,21 +315,21 @@ class _InkflyAccountPageState extends ConsumerState<InkflyAccountPage> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           child: Column(
             children: [
-              _SiteEntry(
-                key: const ValueKey('inkfly-open-library'),
-                colors: colors,
-                site: InkflySite.library,
-                icon: AppIcons.bookmark,
-                onTap: () => unawaited(_openSite(InkflySite.library)),
-              ),
-              const SizedBox(height: 8),
-              _SiteEntry(
-                key: const ValueKey('inkfly-open-audiobooks'),
-                colors: colors,
-                site: InkflySite.audiobooks,
-                icon: AppIcons.audio,
-                onTap: () => unawaited(_openSite(InkflySite.audiobooks)),
-              ),
+              for (final site in InkflySite.values) ...[
+                _SiteEntry(
+                  key: ValueKey('inkfly-open-${site.id}'),
+                  colors: colors,
+                  site: site,
+                  icon: switch (site) {
+                    InkflySite.home => AppIcons.home,
+                    InkflySite.workGroup => AppIcons.groupChat,
+                    InkflySite.library => AppIcons.bookmark,
+                    _ => AppIcons.audio,
+                  },
+                  onTap: () => unawaited(openInkflySite(context, ref, site)),
+                ),
+                if (site != InkflySite.values.last) const SizedBox(height: 8),
+              ],
             ],
           ),
         ),

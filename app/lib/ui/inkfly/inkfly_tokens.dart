@@ -132,7 +132,7 @@ class InkflySite {
     url: 'https://inkfly.icu/',
   );
 
-  static const values = <InkflySite>[workGroup, library, audiobooks, home];
+  static const values = <InkflySite>[home, workGroup, library, audiobooks];
 }
 
 /// 暗色极客微网格。只压在页面背景上,不拦截输入,也不覆盖内容。

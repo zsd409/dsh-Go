@@ -103,6 +103,39 @@ Future<void> _pumpFiles(
 }
 
 void main() {
+  testWidgets('all sources offer an upload destination and reload after backgrounding', (tester) async {
+    final files = FakeInkflyFiles(_filesState());
+    await _pumpFiles(
+      tester,
+      cloud: FakeInkflyCloud(inkflyCloudState(hasAuthCookie: true)),
+      files: files,
+      store: MemorySecretStore(),
+    );
+    final before = files.refreshCalls;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    expect(files.refreshCalls, greaterThan(before));
+    await tester.tap(find.byKey(const ValueKey('inkfly-files-upload')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SimpleDialogOption, 'Inkfly 主站'), findsOneWidget);
+    expect(find.byType(SimpleDialogOption), findsNWidgets(3));
+    Navigator.pop(tester.element(find.byType(SimpleDialog)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('inkfly-files-filter-vault')));
+    await tester.pump();
+    expect(files.filters.last, InkflyFileFilter.vault);
+    expect(files.uploads, isEmpty);
+  });
+
   for (final localPath in [true, false]) {
     testWidgets('uploads a picker result with ${localPath ? 'a local path' : 'bytes only'}', (tester) async {
       final root = Directory.systemTemp.createTempSync('inkfly-picker-test-');

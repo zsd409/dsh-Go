@@ -123,7 +123,39 @@ class InkflyCloudClient {
     (data) => InkflyServersSnapshot.fromJson(data as Map<String, dynamic>),
   );
 
-  Future<InkflyFileListing> listFiles(InkflyFileFilter filter) async => _readJson(
+  Future<InkflyFileListing> listFiles(InkflyFileFilter filter) async {
+    if (filter == InkflyFileFilter.vault) return _vaultFiles();
+    if (filter != InkflyFileFilter.all) return _nodeFiles(filter);
+    final (nodes, vault) = await (AsyncValue.guard(() => _nodeFiles(filter)), AsyncValue.guard(_vaultFiles)).wait;
+    if (nodes.hasError && vault.hasError) throw nodes.error!;
+    final items = [...?nodes.value?.items, ...?vault.value?.items];
+    num millis(InkflyFileItem item) => item.mtime < 100000000000 ? item.mtime * 1000 : item.mtime;
+    items.sort((a, b) => millis(b).compareTo(millis(a)));
+    return InkflyFileListing(
+      items: List.unmodifiable(items),
+      a: nodes.value?.a,
+      b: nodes.value?.b,
+      bOnline: nodes.value?.bOnline ?? false,
+      missingSource: nodes.hasError
+          ? 'A/B'
+          : vault.hasError
+          ? 'Inkfly'
+          : null,
+    );
+  }
+
+  Future<InkflyFileListing> _vaultFiles() async =>
+      _readJson(await _response(_request(_adminHost, '/api/items', query: {'type': 'file'})), (data) {
+        final items = (data as Map<String, dynamic>)['items'] as List;
+        return InkflyFileListing(
+          items: List.unmodifiable(items.cast<Map<String, dynamic>>().map(InkflyFileItem.fromVault)),
+          a: null,
+          b: null,
+          bOnline: false,
+        );
+      });
+
+  Future<InkflyFileListing> _nodeFiles(InkflyFileFilter filter) async => _readJson(
     await _response(_request(_qinglanHost, '/filesapi/list', query: {'node': filter.name})),
     (data) => InkflyFileListing.fromJson(_requireOk(data)),
   );
@@ -139,9 +171,15 @@ class InkflyCloudClient {
     void Function(int received, int? total)? onProgress,
   }) async {
     final abort = Completer<void>();
-    final uri = Uri.parse(
-      'https://$_qinglanHost/filesapi/get/${Uri.encodeComponent(item.name)}?node=${item.node.name}',
-    );
+    if (item.locked) throw const InkflyApiException(InkflyApiError.unauthorized);
+    final uri = item.node == InkflyFileNode.vault
+        ? Uri(
+            scheme: 'https',
+            host: _adminHost,
+            pathSegments: ['api', 'items', item.vaultId!, 'raw'],
+            queryParameters: {'download': '1'},
+          )
+        : Uri.parse('https://$_qinglanHost/filesapi/get/${Uri.encodeComponent(item.name)}?node=${item.node.name}');
     final request = http.AbortableRequest('GET', uri, abortTrigger: abort.future);
     try {
       final response = await _send(request).timeout(timeout);
@@ -178,16 +216,23 @@ class InkflyCloudClient {
   }
 
   Future<void> uploadFile(File file, {required InkflyFileNode node, String? name}) async {
+    if (node == InkflyFileNode.vault) throw ArgumentError('Use the Vault upload form for visibility settings');
     final request = http.MultipartRequest('POST', Uri.https(_qinglanHost, '/filesapi/upload'))
       ..fields['node'] = node.name
       ..files.add(await http.MultipartFile.fromPath('file', file.path, filename: name));
     await _mutation(request, owner: true);
   }
 
-  Future<void> deleteFile(InkflyFileItem item) => _mutation(
-    _request(_qinglanHost, '/filesapi/del', body: {'name': item.name, 'node': item.node.name}),
-    owner: true,
-  );
+  Future<void> deleteFile(InkflyFileItem item) {
+    if (item.node == InkflyFileNode.vault) {
+      final uri = Uri(scheme: 'https', host: _adminHost, pathSegments: ['api', 'items', item.vaultId!]);
+      return _mutation(http.Request('DELETE', uri));
+    }
+    return _mutation(
+      _request(_qinglanHost, '/filesapi/del', body: {'name': item.name, 'node': item.node.name}),
+      owner: true,
+    );
+  }
 
   http.Request _request(
     String host,

@@ -52,6 +52,8 @@ void main() {
     expect(find.text('未配置'), findsOneWidget);
     expect(find.text('24 ms'), findsOneWidget);
     expect(find.text('12%'), findsOneWidget);
+    expect(find.byKey(const ValueKey('inkfly-open-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('inkfly-open-group')), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-open-library')), findsOneWidget);
     expect(find.byKey(const ValueKey('inkfly-open-audiobooks')), findsOneWidget);
 
