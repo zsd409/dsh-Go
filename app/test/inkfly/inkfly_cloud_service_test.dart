@@ -1,20 +1,67 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dsh_app/inkfly/inkfly_auth.dart';
 import 'package:dsh_app/inkfly/inkfly_cloud_client.dart';
 import 'package:dsh_app/inkfly/inkfly_cloud_state.dart';
+import 'package:dsh_app/inkfly/inkfly_files_state.dart';
 import 'package:dsh_app/inkfly/inkfly_models.dart';
 import 'package:dsh_app/notify/notify_channel.dart';
 import 'package:dsh_app/remote/secret_store.dart';
+import 'package:dsh_app/state/artifacts.dart';
 import 'package:dsh_app/state/hosts_state.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-http.Response jsonResponse(Object data) => http.Response.bytes(utf8.encode(jsonEncode(data)), 200);
+http.Response jsonResponse(Object data, {Map<String, String> headers = const {}}) =>
+    http.Response.bytes(utf8.encode(jsonEncode(data)), 200, headers: headers);
+
+Map<String, Object?> turn(int seq, {String status = 'done', bool recalled = false, num at = 42}) => {
+  'id': 't$seq',
+  'seq': seq,
+  'text': '老板原文',
+  'at': 41,
+  'status': status,
+  'route': ['云'],
+  'messages': [
+    {'agent': '云', 'text': '新', 'at': at, 'sticker': 'wave'},
+  ],
+  'casual': true,
+  'relay': false,
+  'manual': true,
+  'error': null,
+  'recalled': recalled,
+};
+
+Map<String, Object?> groupState(List<Map<String, Object?>> turns) => {
+  'demo': false,
+  'items': turns,
+  'members': ['云', '清澜'],
+  'enabled': ['云'],
+  'relay': true,
+  'settings': {
+    'version': 5,
+    'casual': true,
+    'models': {'云': 'model'},
+    'choices': ['model'],
+    'effort': {'云': 'high'},
+  },
+  'pin': {'id': 't1', 'index': 0, 'agent': '云', 'text': '新'},
+};
+
+const _file = InkflyFileItem(
+  name: '报告 #1+.pdf',
+  size: 4,
+  mtime: 42.5,
+  node: InkflyFileNode.b,
+  url: '/not-the-download-endpoint',
+);
 
 class _Client extends MockClient {
   _Client(super.fn);
@@ -29,6 +76,7 @@ class _Client extends MockClient {
 Matcher failsWith(InkflyApiError kind) => throwsA(isA<InkflyApiException>().having((e) => e.kind, 'kind', kind));
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late MemorySecretStore secrets;
   late InkflyCookieStore cookies;
   setUp(() {
@@ -36,116 +84,188 @@ void main() {
     cookies = InkflyCookieStore(secrets);
   });
 
-  test('latest turn and message, mixed member formats and missing fields', () {
-    final group = InkflyGroupState.fromJson({
-      'enabled': [
-        'a',
-        null,
-        {'id': 2, 'name': '二'},
-      ],
-      'active_agents': {'a': 1, 'b': false},
-      'items': [
-        null,
-        {
-          'id': 7,
-          'status': 'RUNNING',
-          'messages': [
-            {'text': 'old'},
-            {
-              'author': {'name': '云'},
-              'content': '新',
-              'timestamp': 42,
-              'is_self': '0',
-            },
-          ],
-        },
-      ],
-    });
-    expect(group.enabled.map((m) => m.name), ['a', '二']);
-    expect(group.activeAgents.single.id, 'a');
-    expect(group.isRunning, true);
-    expect(group.latestMessage!.messageKey, '7:2:42');
-    expect(group.latestMessage!.sender, '云');
-    expect(group.latestMessage!.text, '新');
-    expect(group.latestMessage!.isSelf, false);
-    expect(InkflyGroupState.fromJson({'items': false, 'enabled': null}).latestMessage, isNull);
-    expect(
-      InkflyGroupState.fromJson({
-        'latestMessage': {'role': 'user'},
-      }).latestMessage!.isSelf,
-      true,
+  test('group models retain wire fields and find the latest active and unrecalled turns independently', () {
+    final group = InkflyGroupState.fromJson(
+      groupState([turn(1, status: 'running'), turn(2, status: 'waiting'), turn(3, at: 42.25), turn(4, recalled: true)]),
     );
-    final nodes = InkflyServersSnapshot.fromJson({
-      'data': {
-        'servers': {
-          'hk': {'status': 'up', 'latency_ms': '24', 'lastSeen': 12},
-          'JP': {},
-        },
-      },
-    }).nodes;
-    expect(nodes.first.region, 'HK');
-    expect(nodes.first.online, true);
-    expect(nodes.first.latencyMs, 24);
-    expect(nodes.first.lastHeartbeat, '12');
-    expect(nodes.last.online, isNull);
-    expect(InkflyServersSnapshot.fromJson([null, 4, {}]).nodes, isEmpty);
+    expect(group.demo, false);
+    expect(group.relay, true);
+    expect(group.enabled.map((m) => m.name), ['云']);
+    expect(group.members.map((m) => m.name), ['云', '清澜']);
+    expect(group.activeTurn?.id, 't2');
+    expect(group.activeAgents.single.id, '云');
+    expect(group.isBusy, true);
+    expect(group.status, 'waiting');
+    expect(group.items.first.text, '老板原文');
+    expect(group.items.first.at, 41);
+    expect(group.items.first.manual, true);
+    expect(group.items.last.recalled, true);
+    expect(group.latestMessage!.messageKey, 't3:1:42.25');
+    expect(group.latestMessage!.agent, '云');
+    expect(group.latestMessage!.text, '新');
+    expect(group.latestMessage!.sticker, 'wave');
+    expect(group.settings!.version, 5);
+    expect(group.settings!.casual, true);
+    expect(group.settings!.models, {'云': 'model'});
+    expect(group.settings!.choices, ['model']);
+    expect(group.settings!.effort, {'云': 'high'});
+    expect(group.pin!.index, 0);
+    expect(group.pin!.agent, '云');
+    expect(InkflyGroupState.fromJson(groupState([])).latestMessage, isNull);
+    expect(InkflyGroupState.fromJson(groupState([turn(1, recalled: true)])).latestMessage, isNull);
   });
 
-  test('cookie storage, injection scope, unsupported platform and removal', () async {
+  test('server snapshot maps every wire field and preserves unconfigured status', () {
+    final nodes = InkflyServersSnapshot.fromJson({
+      'servers': [
+        {
+          'id': 'hk',
+          'name': 'HK node',
+          'provider': 'cloud',
+          'region': 'Hong Kong',
+          'specs': '2 CPU',
+          'purpose': 'jobs',
+          'host': 'mock.invalid',
+          'port': 443,
+          'probe_type': 'http',
+          'url': 'https://mock.invalid',
+          'status': 'online',
+          'latency_ms': 24,
+          'last_checked_at': '2026-12-18T03:00:00Z',
+          'cpu_percent': 1.25,
+          'mem_percent': 20,
+          'mem_used_mb': 512,
+          'mem_total_mb': 2048,
+          'disk_percent': 30,
+          'disk_used_gb': 1.5,
+          'disk_total_gb': 5,
+          'uptime_sec': 1234,
+          'agent_seen_at': '2026-12-18T02:59:00Z',
+          'is_demo': true,
+        },
+        {'id': 'jp', 'name': 'JP node', 'status': 'unconfigured'},
+      ],
+    }).nodes;
+    final node = nodes.first;
+    expect([node.id, node.name, node.provider, node.region], ['hk', 'HK node', 'cloud', 'Hong Kong']);
+    expect([node.specs, node.purpose, node.host, node.port], ['2 CPU', 'jobs', 'mock.invalid', 443]);
+    expect([node.probeType, node.url, node.status, node.latencyMs], ['http', 'https://mock.invalid', 'online', 24]);
+    expect([node.lastCheckedAt, node.agentSeenAt], ['2026-12-18T03:00:00Z', '2026-12-18T02:59:00Z']);
+    expect([node.cpuPercent, node.memPercent, node.memUsedMb, node.memTotalMb], [1.25, 20, 512, 2048]);
+    expect([node.diskPercent, node.diskUsedGb, node.diskTotalGb, node.uptimeSec], [30, 1.5, 5, 1234]);
+    expect(node.online, true);
+    expect(node.isDemo, true);
+    expect(nodes.last.status, 'unconfigured');
+    expect(nodes.last.online, isNull);
+  });
+
+  test('secure storage validates cookies and preserves passkey whitespace', () async {
     await cookies.write(' sample ');
     expect(await cookies.read(), 'sample');
     expect(() => cookies.write('invalid; extra'), throwsFormatException);
-    WebViewCookie? received;
-    final bridge = InkflyCookieBridge(
-      setCookie: (cookie) async {
-        received = cookie;
-      },
-    );
-    expect(await bridge.inject(await cookies.read()), true);
-    expect(received!.domain, '.inkfly.icu');
-    expect(received!.name, 'inkfly_admin');
-    expect(received!.path, '/');
-    expect(received!.value, 'sample');
+    await cookies.writeOwnerPasskey(' pass ');
+    expect(await cookies.readOwnerPasskey(), ' pass ');
+    expect(await cookies.readOwnerToken(), '2cf2686aa9f1c20b047cb4616dece091');
+    await cookies.write(null);
+    expect(await cookies.readOwnerPasskey(), ' pass ');
+    await cookies.writeOwnerPasskey(null);
+    expect(secrets.values, isEmpty);
     expect(await InkflyCookieBridge(setCookie: (_) async => throw UnsupportedError('test')).inject(null), false);
     expect(await const InkflyCookieBridge().inject(null), false);
-    await cookies.write(null);
-    expect(secrets.values, isEmpty);
   });
 
-  test('GET and POST routes, optional cookie, scoped headers and UTF-8 body', () async {
+  test('native login preserves the encoded cookie, verify reports 401, and logout clears both stores', () async {
+    final calls = <http.Request>[];
+    final injected = <WebViewCookie>[];
+    const value = 'name%2B%3D%3B%E4%BA%91';
+    final api = InkflyCloudClient(
+      cookieStore: cookies,
+      bridge: InkflyCookieBridge(setCookie: (cookie) async => injected.add(cookie)),
+      client: MockClient((r) async {
+        calls.add(r);
+        return switch (r.url.path) {
+          '/api/auth/admin/login' => jsonResponse(
+            {'ok': true},
+            headers: {'Set-Cookie': 'other=one; Expires=Fri, 18 Dec 2026 13:00:00 GMT, inkfly_admin=$value; Path=/'},
+          ),
+          '/api/auth/admin/verify' when r.headers['Cookie'] == 'inkfly_admin=$value' => jsonResponse({'ok': true}),
+          '/api/auth/admin/verify' => http.Response('', 401),
+          '/api/auth/admin/logout' => jsonResponse({'ok': true}),
+          _ => throw StateError('Unexpected request'),
+        };
+      }),
+    );
+    addTearDown(api.close);
+    expect(await api.verifyAdmin(), false);
+    await api.loginAdmin('密码');
+    expect(await api.verifyAdmin(), true);
+    expect(await cookies.read(), value);
+    expect(injected.single.domain, '.inkfly.icu');
+    expect(injected.single.name, 'inkfly_admin');
+    expect(injected.single.path, '/');
+    expect(injected.single.value, value);
+    await api.logoutAdmin();
+    expect(await cookies.read(), isNull);
+    expect(await api.verifyAdmin(), false);
+    expect(injected.last.value, '');
+    expect(calls.map((r) => r.method), ['GET', 'POST', 'GET', 'POST', 'GET']);
+    expect(calls.map((r) => r.url.origin).toSet(), {'https://inkfly.icu'});
+    expect(calls.every((r) => !r.followRedirects && r.headers['X-Qinglan-Group'] == null), true);
+    expect(jsonDecode(utf8.decode(calls[1].bodyBytes)), {'password': '密码'});
+    expect(calls[3].headers['Cookie'], 'inkfly_admin=$value');
+    expect(calls.last.headers['Cookie'], isNull);
+  });
+
+  test('group history and all actions use the exact URLs, payloads and headers', () async {
     final calls = <http.Request>[];
     final api = InkflyCloudClient(
       cookieStore: cookies,
       client: MockClient((r) async {
         calls.add(r);
-        if (r.method == 'POST') return http.Response('', 204);
-        return jsonResponse({
-          'status': 'idle',
-          'servers': [
-            {'id': 'JD'},
-          ],
-        });
+        return switch (r.url.path) {
+          '/group-api/state' => jsonResponse(groupState([turn(2)])),
+          '/group-api/before/2' => jsonResponse([turn(1)]),
+          '/group-api/action' => http.Response('', 204),
+          '/api/servers' => jsonResponse({'servers': []}),
+          _ => throw StateError('Unexpected request'),
+        };
       }),
     );
     addTearDown(api.close);
     await api.fetchGroupState();
-    expect(calls.first.headers['cookie'], isNull);
+    expect(calls.first.headers['Cookie'], isNull);
     await cookies.write('sample');
-    await api.fetchGroupState();
-    await api.postGroupAction(action: 'start', text: '你好', target: '组');
-    await api.postGroupAction(action: 'stop');
-    expect((await api.fetchServers()).nodes.single.id, 'JD');
-    expect(calls.map((r) => r.method), ['GET', 'GET', 'POST', 'POST', 'GET']);
-    expect(calls[1].url.toString(), 'https://ql.inkfly.icu/group-api/state');
-    expect(calls[2].url.toString(), 'https://ql.inkfly.icu/group-api/action');
+    expect((await api.fetchGroupBefore(2)).single.id, 't1');
+    await api.startGroupTurn('你好', settingsVersion: 5, route: ['云'], manual: false);
+    await api.startGroupTurn('再见');
+    await api.stopGroupTurn('t2');
+    await api.continueGroupTurn('t2');
+    await api.setGroupCasual(settingsVersion: 5, casual: false);
+    await api.fetchServers();
+    expect(calls[1].url.toString(), 'https://ql.inkfly.icu/group-api/before/2');
     expect(calls.last.url.toString(), 'https://inkfly.icu/api/servers');
     for (final r in calls.skip(1)) {
-      expect(r.headers['cookie'], 'inkfly_admin=sample');
-      expect(r.headers['x-qinglan-group'], r == calls.last ? null : '1');
+      expect(r.headers['Cookie'], 'inkfly_admin=sample');
+      expect(r.headers['X-Qinglan-Group'], r == calls.last ? null : '1');
     }
-    expect(calls[2].headers['content-type'], startsWith('application/json'));
-    expect(jsonDecode(utf8.decode(calls[2].bodyBytes)), {'action': 'start', 'text': '你好', 'target': '组'});
-    expect(jsonDecode(calls[3].body), {'action': 'stop'});
+    final actions = calls.where((r) => r.method == 'POST');
+    for (final r in actions) {
+      expect(r.url.toString(), 'https://ql.inkfly.icu/group-api/action');
+      expect(r.headers['Content-Type'], startsWith('application/json'));
+    }
+    expect(actions.map((r) => jsonDecode(utf8.decode(r.bodyBytes))), [
+      {
+        'action': 'start',
+        'text': '你好',
+        'settingsVersion': 5,
+        'route': ['云'],
+        'manual': false,
+      },
+      {'action': 'start', 'text': '再见'},
+      {'action': 'stop', 'id': 't2'},
+      {'action': 'continue', 'id': 't2'},
+      {'action': 'preferences', 'version': 5, 'casual': false},
+    ]);
   });
 
   for (final (code, kind) in [
@@ -178,6 +298,217 @@ void main() {
     });
   }
 
+  group('file cabinet', () {
+    late Directory root;
+    late InkflyCloudClient api;
+    late List<http.BaseRequest> calls;
+    late List<String> bodies;
+    late Completer<void> remaining;
+    late Completer<void> firstChunk;
+    late bool failDownload;
+    late bool unknownLength;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('inkfly-test-');
+      await cookies.write('sample');
+      calls = [];
+      bodies = [];
+      remaining = Completer<void>();
+      firstChunk = Completer<void>();
+      failDownload = false;
+      unknownLength = false;
+      api = InkflyCloudClient(
+        cookieStore: cookies,
+        client: MockClient.streaming((request, body) async {
+          calls.add(request);
+          expect(request.url.origin, 'https://ql.inkfly.icu');
+          expect(request.headers['Cookie'], 'inkfly_admin=sample');
+          expect(request.headers['X-Qinglan-Group'], isNull);
+          if (request.url.path.startsWith('/filesapi/get/')) {
+            expect(
+              request.url.toString(),
+              'https://ql.inkfly.icu/filesapi/get/${Uri.encodeComponent(_file.name)}?node=b',
+            );
+            return http.StreamedResponse(
+              (() async* {
+                yield [1, 2];
+                await remaining.future;
+                if (failDownload) throw http.ClientException('private file path');
+                yield [3, 4];
+              })(),
+              200,
+              contentLength: unknownLength ? null : 4,
+            );
+          }
+          if (request.method == 'POST') bodies.add(utf8.decode(await body.toBytes()));
+          final result = switch (request.url.path) {
+            '/filesapi/list' => {
+              'ok': true,
+              'items': [
+                {'name': _file.name, 'size': 4, 'mtime': 42.5, 'node': 'b', 'url': _file.url},
+              ],
+              'a': 0,
+              'b': 1,
+              'b_online': true,
+            },
+            '/filesapi/space' => {
+              'ok': true,
+              'total': 9,
+              'used': 4,
+              'free': 5,
+              'a': null,
+              'b': {'free': 5},
+            },
+            '/filesapi/upload' || '/filesapi/del' => {'ok': true},
+            _ => throw StateError('Unexpected request'),
+          };
+          return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(result))), 200);
+        }),
+      );
+    });
+
+    tearDown(() async {
+      api.close();
+      await root.delete(recursive: true);
+    });
+
+    test('filtering, space, multipart upload and optional owner token', () async {
+      final container = ProviderContainer(overrides: [inkflyCloudClientProvider.overrideWithValue(api)]);
+      addTearDown(container.dispose);
+      final controller = container.read(inkflyFilesProvider.notifier);
+      await controller.refresh();
+      await controller.selectFilter(InkflyFileFilter.a);
+      await controller.selectFilter(InkflyFileFilter.b);
+      final state = container.read(inkflyFilesProvider);
+      expect(state.filter, InkflyFileFilter.b);
+      expect(state.listing.value?.bOnline, true);
+      expect([state.listing.value?.a, state.listing.value?.b], [0, 1]);
+      expect(state.items.single.name, _file.name);
+      expect(state.items.single.mtime, 42.5);
+      expect(state.items.single.node, InkflyFileNode.b);
+      expect(state.items.single.url, _file.url);
+      final space = state.space.value!;
+      expect(
+        [space.total, space.used, space.free, space.a, space.b],
+        [
+          9,
+          4,
+          5,
+          null,
+          {'free': 5},
+        ],
+      );
+      expect(calls.where((r) => r.url.path == '/filesapi/list').map((r) => r.url.query), [
+        'node=all',
+        'node=a',
+        'node=b',
+      ]);
+
+      final local = await File.fromUri(root.uri.resolve('local')).writeAsString('contents');
+      await cookies.writeOwnerPasskey(' pass ');
+      await controller.uploadFile(local, node: InkflyFileNode.a, name: '送信.pdf');
+      await controller.deleteFile(state.items.single);
+      await cookies.writeOwnerPasskey(null);
+      await controller.deleteFile(state.items.single);
+      final writes = calls.where((r) => r.method == 'POST').toList();
+      expect(writes.map((r) => r.url.path), ['/filesapi/upload', '/filesapi/del', '/filesapi/del']);
+      expect(writes.map((r) => r.headers['X-Owner-Token']), [
+        '2cf2686aa9f1c20b047cb4616dece091',
+        '2cf2686aa9f1c20b047cb4616dece091',
+        null,
+      ]);
+      expect(writes.first.headers['Content-Type'], startsWith('multipart/form-data; boundary='));
+      expect(bodies.first, contains('name="node"\r\n\r\na\r\n'));
+      expect(bodies.first, contains('name="file"; filename="送信.pdf"'));
+      expect(bodies.first, contains('contents'));
+      expect(jsonDecode(bodies[1]), {'name': _file.name, 'node': 'b'});
+      expect(calls.where((r) => r.url.path == '/filesapi/space'), hasLength(6));
+    });
+
+    test('download writes each chunk before requesting the rest and reports unknown total', () async {
+      unknownLength = true;
+      final destination = File.fromUri(root.uri.resolve('target'));
+      final progress = <(int, int?)>[];
+      final download = api.downloadFile(
+        _file,
+        destination,
+        onProgress: (received, total) {
+          progress.add((received, total));
+          if (received == 2) firstChunk.complete();
+        },
+      );
+      await firstChunk.future;
+      try {
+        expect(await destination.readAsBytes(), [1, 2]);
+        expect(progress, [(0, null), (2, null)]);
+      } finally {
+        remaining.complete();
+      }
+      await download;
+      expect(await destination.readAsBytes(), [1, 2, 3, 4]);
+      expect(progress.last, (4, null));
+    });
+
+    test('native save, cancel, open, share and download failure clean up', () async {
+      remaining.complete();
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = MethodChannel('dsh/files');
+      final nativeCalls = <String>[];
+      var cancel = false;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        nativeCalls.add(call.method);
+        expect(call.arguments['name'], _file.name);
+        expect(call.arguments['mime'], 'application/pdf');
+        expect(await File(call.arguments['path'] as String).readAsBytes(), [1, 2, 3, 4]);
+        if (cancel) throw PlatformException(code: 'cancelled');
+        return call.method == 'saveToDownloads' ? 'file://mock/report.pdf' : null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final shares = <ShareParams>[];
+      final container = ProviderContainer(
+        overrides: [
+          filesChannelProvider.overrideWithValue(const FilesChannel(channel)),
+          inkflyCloudClientProvider.overrideWithValue(api),
+          inkflyFilesProvider.overrideWith(
+            () => InkflyFilesController(
+              temporaryDirectory: () async => root,
+              share: (params) async {
+                shares.add(params);
+                expect(await params.files!.single.readAsBytes(), [1, 2, 3, 4]);
+                return const ShareResult('', ShareResultStatus.success);
+              },
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final progress = <int>[];
+      container.listen(inkflyFilesProvider, (_, next) {
+        progress.addAll(next.downloads.values.map((download) => download.received));
+      });
+      final controller = container.read(inkflyFilesProvider.notifier);
+      final saving = controller.downloadAndSave(_file);
+      expect(await controller.downloadAndSave(_file), isNull);
+      await controller.downloadAndOpen(_file);
+      expect(await saving, (location: 'file://mock/report.pdf', chosenPlace: true));
+      expect(progress, [0, 0, 2, 4]);
+      expect(await root.list().toList(), isEmpty);
+      cancel = true;
+      expect(await controller.downloadAndSave(_file), isNull);
+      cancel = false;
+      expect(await root.list().toList(), isEmpty);
+      await controller.downloadAndOpen(_file);
+      await controller.downloadAndShare(_file);
+      expect(shares.single.fileNameOverrides, [_file.name]);
+      expect(shares.single.files!.single.mimeType, 'application/pdf');
+      failDownload = true;
+      await expectLater(controller.downloadAndSave(_file), failsWith(InkflyApiError.network));
+      expect(nativeCalls, ['saveToDownloads', 'saveToDownloads', 'open']);
+      expect(container.read(inkflyFilesProvider).downloads, isEmpty);
+      expect(await root.list().toList(), isEmpty);
+    });
+  });
+
   group('cloud controller', () {
     late ProviderContainer container;
     late InkflyCloudController controller;
@@ -185,7 +516,8 @@ void main() {
     final posts = <NotifyPost>[];
     final injected = <String>[];
     final calls = <http.Request>[];
-    var status = 'running', at = 1, online = true, self = false, fail = false;
+    var status = 'running', at = 1, online = true, recalled = false, fail = false;
+    var shifted = false;
     Completer<void>? gate;
     InkflyCloudState current() => container.read(inkflyCloudProvider);
 
@@ -196,22 +528,40 @@ void main() {
       status = 'running';
       at = 1;
       online = true;
-      self = false;
+      recalled = false;
       fail = false;
+      shifted = false;
       gate = null;
       client = _Client((r) async {
         calls.add(r);
         await gate?.future;
         if (r.url.path == '/api/servers') {
-          return jsonResponse([
-            {'id': 'HK', 'online': online},
-          ]);
+          return jsonResponse({
+            'servers': [
+              {'id': 'HK', 'name': 'HK', 'status': online ? 'online' : 'offline'},
+            ],
+          });
         }
         if (fail) return http.Response('', 403);
-        return jsonResponse({
-          'status': status,
-          'latestMessage': {'turnId': 't', 'msgCount': 1, 'at': at, 'isSelf': self, 'text': '新消息'},
-        });
+        return switch (r.url.path) {
+          '/group-api/state' => jsonResponse(
+            groupState([
+              if (shifted) turn(4),
+              turn(3, status: status, at: at, recalled: recalled),
+              if (!shifted) turn(2),
+            ]),
+          ),
+          '/api/auth/admin/login' => http.Response(
+            '{"ok":true}',
+            200,
+            headers: {'set-cookie': 'inkfly_admin=sample; Path=/; Secure'},
+          ),
+          '/api/auth/admin/verify' => http.Response('', 401),
+          '/group-api/before/2' => jsonResponse([turn(2), turn(1), turn(1)]),
+          '/group-api/before/1' => jsonResponse([turn(1)]),
+          '/group-api/action' => jsonResponse({'ok': true}),
+          _ => throw StateError('Unexpected request'),
+        };
       });
       container = ProviderContainer(
         overrides: [
@@ -219,14 +569,8 @@ void main() {
           inkflyCloudProvider.overrideWith(
             () => InkflyCloudController(
               client: client,
-              notify: (post) async {
-                posts.add(post);
-              },
-              bridge: InkflyCookieBridge(
-                setCookie: (c) async {
-                  injected.add(c.value);
-                },
-              ),
+              notify: (post) async => posts.add(post),
+              bridge: InkflyCookieBridge(setCookie: (c) async => injected.add(c.value)),
             ),
           ),
         ],
@@ -237,26 +581,26 @@ void main() {
       if (!client.closed) container.dispose();
     });
 
-    test('baseline, simultaneous events, stable keys, self and mark read', () async {
+    test('baseline, simultaneous events, stable keys, recalled and mark read', () async {
       await controller.refreshNow();
       expect(posts, isEmpty);
-      status = 'completed';
+      status = 'done';
       at++;
       online = false;
       await controller.refreshNow();
-      expect(posts.map((e) => e.key), ['t:1:2', 'done', 'offline:HK']);
+      expect(posts.map((e) => e.key), ['t3:1:2', 'done', 'offline:HK']);
       expect(current().unreadCount, 3);
-      expect(current().lastNotifiedKey, 't:1:2');
+      expect(current().lastNotifiedKey, 't3:1:2');
       controller.markAllRead();
       await controller.refreshNow();
-      self = true;
+      recalled = true;
       at++;
       await controller.refreshNow();
       expect(current().unreadCount, 0);
       expect(posts, hasLength(3));
     });
 
-    test('partial failure, action failure and recovery', () async {
+    test('partial failure, stop includes an active id, and action recovery', () async {
       await controller.refreshNow();
       fail = true;
       online = false;
@@ -268,8 +612,44 @@ void main() {
       fail = false;
       await controller.sendAction(action: 'continue');
       expect(current().lastError, isNull);
-      expect(calls.where((r) => r.method == 'POST'), hasLength(2));
+      expect(calls.where((r) => r.method == 'POST').map((r) => jsonDecode(r.body)), [
+        {'action': 'stop', 'id': 't3'},
+        {'action': 'continue', 'id': 't3'},
+      ]);
       expect(calls.last.method, 'GET');
+    });
+
+    test('history deduplicates overlapping pages and keeps turns as the poll window advances', () async {
+      await controller.refreshNow();
+      shifted = true;
+      await controller.refreshNow();
+      expect(current().turns.map((t) => t.seq), [2, 3, 4]);
+      await controller.loadOlderTurns();
+      expect(current().turns.map((t) => t.seq), [1, 2, 3, 4]);
+      await controller.refreshNow();
+      expect(current().turns.map((t) => t.seq), [1, 2, 3, 4]);
+      await controller.loadOlderTurns();
+      expect(current().hasMoreHistory, false);
+      await controller.loadOlderTurns();
+      expect(calls.where((r) => r.url.path.startsWith('/group-api/before/')).map((r) => r.url.path), [
+        '/group-api/before/2',
+        '/group-api/before/1',
+      ]);
+    });
+
+    test('login syncs the WebView cookie and refreshes both endpoints without polling', () async {
+      await controller.loginAdmin('test-password');
+      expect(injected, ['sample']);
+      expect(current().hasAuthCookie, isTrue);
+      expect(current().servers!.nodes.single.id, 'HK');
+      expect(current().groupState!.items, hasLength(2));
+      final refreshRequests = calls.where((r) => r.method == 'GET').toList();
+      expect(refreshRequests.map((r) => r.url.path), unorderedEquals(['/group-api/state', '/api/servers']));
+      expect(refreshRequests.map((r) => r.headers['Cookie']), everyElement('inkfly_admin=sample'));
+
+      expect(await controller.verifyAdmin(), isFalse);
+      expect(current().hasAuthCookie, isFalse);
+      expect(injected, ['sample', '']);
     });
 
     test('account changes reset data and reject stale in-flight responses', () async {
@@ -295,7 +675,7 @@ void main() {
       controller.startPolling();
       await tester.pump();
       expect(calls, hasLength(2));
-      status = 'idle';
+      status = 'done';
       await advance(2);
       expect(calls, hasLength(2));
       await advance(1);

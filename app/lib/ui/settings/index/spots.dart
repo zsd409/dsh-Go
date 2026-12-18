@@ -109,6 +109,7 @@ enum SettingsPageId {
   diagnostics,
   about,
   account,
+  inkflyAccount,
 }
 
 /// One engine setting a spot anchors: the field [key] in any of [namespaces]
@@ -698,6 +699,16 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.searchKwAccount,
     freq: Freq.medium,
     links: const ['account'],
+  ),
+  SettingsPageMeta(
+    SettingsPageId.inkflyAccount,
+    title: (l) => l.localeName.startsWith('en') ? 'Inkfly Account' : 'Inkfly 账号',
+    group: _ai,
+    keywords: (l) => l.localeName.startsWith('en')
+        ? 'inkfly,account,login,password,nodes,files'
+        : 'inkfly,账号,登录,密码,节点,文件柜,魔女猫',
+    freq: Freq.medium,
+    links: const ['inkfly'],
   ),
 ];
 

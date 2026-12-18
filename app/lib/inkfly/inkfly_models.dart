@@ -1,96 +1,179 @@
-typedef _Json = Map<String, dynamic>;
-
-_Json _map(Object? value) => value is _Json ? value : {};
-List<Object?> _list(Object? value) => value is List<Object?> ? value : const [];
-String _str(Object? value) => value is String || value is num ? value.toString() : '';
-int? _int(Object? value) => value is num && value.isFinite ? value.toInt() : int.tryParse(_str(value));
-bool? _flag(Object? value) => switch ('$value'.toLowerCase()) {
-  'true' || '1' || 'online' || 'up' || 'enabled' => true,
-  'false' || '0' || 'offline' || 'down' || 'disabled' => false,
-  _ => null,
-};
+String _string(Object? value) => value?.toString() ?? '';
 
 class InkflyGroupMember {
   const InkflyGroupMember({required this.id, required this.name});
-  final String id;
-  final String name;
-
-  factory InkflyGroupMember.fromJson(Object? value) {
-    final m = _map(value);
-    final id = _str(m['id'] ?? m['agentId'] ?? m['key'] ?? m['name'] ?? value);
-    final name = _str(m['name'] ?? m['displayName'] ?? m['label']);
-    return InkflyGroupMember(id: id, name: name.isEmpty ? id : name);
-  }
+  final String id, name;
 }
 
-List<InkflyGroupMember> _members(Object? value) {
-  final Iterable<Object?> entries = value is _Json ? value.keys.where((k) => _flag(value[k]) == true) : _list(value);
-  return List.unmodifiable(entries.map(InkflyGroupMember.fromJson).where((m) => m.id.isNotEmpty));
-}
+List<InkflyGroupMember> _members(Iterable<dynamic> names) =>
+    List.unmodifiable(names.cast<String>().map((name) => InkflyGroupMember(id: name, name: name)));
 
 class InkflyGroupMessage {
   const InkflyGroupMessage({
     required this.turnId,
     required this.msgCount,
-    required this.sender,
+    required String sender,
     required this.text,
-    required this.at,
-    required this.isSelf,
-  });
-  final String turnId, sender, text, at;
+    required this._at,
+    this.isSelf = false,
+    this.sticker,
+  }) : agent = sender;
+
+  final String turnId, agent, text;
+  final Object _at;
   final int msgCount;
   final bool isSelf;
+  final String? sticker;
+
+  String get sender => agent;
+  num get at => _at is num ? _at : num.parse(_at as String);
   String get messageKey => '$turnId:$msgCount:$at';
 
-  factory InkflyGroupMessage.fromJson(Map<String, dynamic> m, {String turnId = '', int count = 0}) {
-    final sender = InkflyGroupMember.fromJson(m['sender'] ?? m['from'] ?? m['author'] ?? m['agent'] ?? m['role']);
-    return InkflyGroupMessage(
-      turnId: _str(m['turnId'] ?? m['turn_id'] ?? turnId),
-      msgCount: _int(m['msgCount'] ?? m['msg_count']) ?? count,
-      sender: sender.name,
-      text: _str(m['text'] ?? m['content'] ?? m['message']),
-      at: _str(m['at'] ?? m['timestamp'] ?? m['createdAt'] ?? m['time']),
-      isSelf:
-          _flag(m['isSelf'] ?? m['is_self'] ?? m['self'] ?? m['mine']) ??
-          (m['role'] == 'user' || const {'user', 'me', 'self', '我'}.contains(sender.id.toLowerCase())),
+  factory InkflyGroupMessage.fromJson(Map<String, dynamic> json, {required String turnId, required int count}) =>
+      InkflyGroupMessage(
+        turnId: turnId,
+        msgCount: count,
+        sender: json['agent'] as String,
+        text: json['text'] as String,
+        at: json['at'] as num,
+        sticker: json['sticker'] as String?,
+      );
+}
+
+class InkflyGroupTurn {
+  const InkflyGroupTurn({
+    required this.id,
+    required this.seq,
+    required this.text,
+    required this.at,
+    required this.status,
+    required this.route,
+    required this.messages,
+    required this.casual,
+    required this.relay,
+    required this.manual,
+    required this.error,
+    required this.recalled,
+  });
+
+  final String id, text, status;
+  final int seq;
+  final num at;
+  final List<String> route;
+  final List<InkflyGroupMessage> messages;
+  final bool casual, relay, manual, recalled;
+  final String? error;
+
+  bool get isActive => const {'running', 'waiting', 'stopping'}.contains(status);
+
+  factory InkflyGroupTurn.fromJson(Map<String, dynamic> json) {
+    final id = _string(json['id']);
+    final messages = (json['messages'] as List).cast<Map<String, dynamic>>();
+    return InkflyGroupTurn(
+      id: id,
+      seq: (json['seq'] as num).toInt(),
+      text: json['text'] as String,
+      at: json['at'] as num,
+      status: json['status'] as String,
+      route: List.unmodifiable((json['route'] as List).cast<String>()),
+      messages: List.unmodifiable([
+        for (final (index, message) in messages.indexed)
+          InkflyGroupMessage.fromJson(message, turnId: id, count: index + 1),
+      ]),
+      casual: json['casual'] as bool? ?? false,
+      relay: json['relay'] as bool? ?? false,
+      manual: json['manual'] as bool? ?? false,
+      error: json['error'] as String?,
+      recalled: json['recalled'] as bool? ?? false,
     );
   }
+}
+
+class InkflyGroupSettings {
+  const InkflyGroupSettings({
+    required this.version,
+    required this.casual,
+    required this.models,
+    required this.choices,
+    required this.effort,
+  });
+
+  final int version;
+  final bool casual;
+  final Object? models, choices, effort;
+
+  factory InkflyGroupSettings.fromJson(Map<String, dynamic> json) => InkflyGroupSettings(
+    version: (json['version'] as num).toInt(),
+    casual: json['casual'] as bool,
+    models: json['models'],
+    choices: json['choices'],
+    effort: json['effort'],
+  );
+}
+
+class InkflyGroupPin {
+  const InkflyGroupPin({required this.id, required this.index, required this.agent, required this.text});
+  final String id, agent, text;
+  final int index;
+
+  factory InkflyGroupPin.fromJson(Map<String, dynamic> json) => InkflyGroupPin(
+    id: _string(json['id']),
+    index: (json['index'] as num).toInt(),
+    agent: json['agent'] as String,
+    text: json['text'] as String,
+  );
 }
 
 class InkflyGroupState {
   const InkflyGroupState({
     required this.enabled,
-    required this.status,
-    required this.activeAgents,
-    required this.latestMessage,
-    required this.updatedAt,
+    this._status,
+    this._activeAgents,
+    this._latestMessage,
+    this.updatedAt = '',
+    this.demo = false,
+    this.items = const [],
+    this.members = const [],
+    this.relay = false,
+    this.settings,
+    this.pin,
   });
-  final List<InkflyGroupMember> enabled, activeAgents;
-  final String status, updatedAt;
-  final InkflyGroupMessage? latestMessage;
-  bool get isRunning => const {'running', 'busy', 'active', 'processing', 'in_progress'}.contains(status);
-  bool get isBusy => isRunning || activeAgents.isNotEmpty;
 
-  factory InkflyGroupState.fromJson(Map<String, dynamic> json) {
-    final g = _map(json['data'] ?? json['state'] ?? json);
-    final turn = _map(_list(g['items'] ?? g['turns']).lastOrNull);
-    final messages = _list(turn['messages'] ?? g['messages']);
-    final last = _map(g['latestMessage'] ?? g['latest_message'] ?? messages.lastOrNull);
-    final status = _str(g['status'] ?? turn['status']).trim().toLowerCase();
-    return InkflyGroupState(
-      enabled: _members(g['enabled'] ?? g['members']),
-      status: status.isEmpty ? 'unknown' : status,
-      activeAgents: _members(g['activeAgents'] ?? g['active_agents'] ?? turn['activeAgents']),
-      latestMessage: last.isEmpty
-          ? null
-          : InkflyGroupMessage.fromJson(
-              last,
-              turnId: _str(turn['turnId'] ?? turn['turn_id'] ?? turn['id'] ?? g['turnId']),
-              count: _int(turn['msgCount'] ?? g['msgCount']) ?? messages.length,
-            ),
-      updatedAt: _str(g['updatedAt'] ?? g['updated_at'] ?? turn['updatedAt']),
-    );
-  }
+  final bool demo, relay;
+  final List<InkflyGroupTurn> items;
+  final List<InkflyGroupMember> members, enabled;
+  final InkflyGroupSettings? settings;
+  final InkflyGroupPin? pin;
+  final String updatedAt;
+  final String? _status;
+  final List<InkflyGroupMember>? _activeAgents;
+  final InkflyGroupMessage? _latestMessage;
+
+  InkflyGroupTurn? get activeTurn => items.reversed.where((turn) => turn.isActive).firstOrNull;
+  bool get isRunning => status == 'running';
+  bool get isBusy => activeTurn != null || (items.isEmpty && (isRunning || activeAgents.isNotEmpty));
+  String get status => _status ?? activeTurn?.status ?? items.lastOrNull?.status ?? 'idle';
+  List<InkflyGroupMember> get activeAgents => _activeAgents ?? _members(activeTurn?.route ?? const []);
+  InkflyGroupMessage? get latestMessage =>
+      _latestMessage ??
+      items.reversed.where((turn) => !turn.recalled && turn.messages.isNotEmpty).firstOrNull?.messages.last;
+
+  factory InkflyGroupState.fromJson(Map<String, dynamic> json) => InkflyGroupState(
+    demo: json['demo'] as bool,
+    items: List.unmodifiable(
+      (json['items'] as List).cast<Map<String, dynamic>>().map(InkflyGroupTurn.fromJson).toList()
+        ..sort((a, b) => a.seq.compareTo(b.seq)),
+    ),
+    members: _members(json['members'] as List),
+    enabled: _members(json['enabled'] as List),
+    relay: json['relay'] as bool,
+    settings: InkflyGroupSettings.fromJson(json['settings'] as Map<String, dynamic>),
+    pin: switch (json['pin']) {
+      null => null,
+      final Map<String, dynamic> pin => InkflyGroupPin.fromJson(pin),
+      _ => throw const FormatException('Invalid workgroup pin'),
+    },
+  );
 }
 
 class InkflyServerNode {
@@ -98,48 +181,79 @@ class InkflyServerNode {
     required this.id,
     required this.name,
     required this.region,
-    required this.online,
     required this.latencyMs,
-    required this.lastHeartbeat,
-    required this.detail,
-  });
-  final String id, name, region, lastHeartbeat, detail;
-  final bool? online;
-  final int? latencyMs;
+    bool? online,
+    String? status,
+    this._lastHeartbeat,
+    this._detail,
+    this.provider = '',
+    this.specs = '',
+    this.purpose = '',
+    this.host = '',
+    this.port,
+    this.probeType = '',
+    this.url = '',
+    this.lastCheckedAt = '',
+    this.cpuPercent,
+    this.memPercent,
+    this.memUsedMb,
+    this.memTotalMb,
+    this.diskPercent,
+    this.diskUsedGb,
+    this.diskTotalGb,
+    this.uptimeSec,
+    this.agentSeenAt = '',
+    this.isDemo = false,
+  }) : status = status ?? (online == null ? 'unconfigured' : (online ? 'online' : 'offline'));
 
-  factory InkflyServerNode.fromJson(Map<String, dynamic> m) {
-    final id = _str(m['id'] ?? m['key'] ?? m['region'] ?? m['name']);
-    return InkflyServerNode(
-      id: id,
-      name: _str(m['name'] ?? m['label'] ?? id),
-      region: _str(m['region'] ?? m['location'] ?? id).toUpperCase(),
-      online: _flag(m['online'] ?? m['isOnline'] ?? m['status']),
-      latencyMs: _int(m['latencyMs'] ?? m['latency_ms'] ?? m['latency'] ?? m['ping']),
-      lastHeartbeat: _str(m['lastHeartbeat'] ?? m['last_heartbeat'] ?? m['lastSeen'] ?? m['heartbeat']),
-      detail: _str(m['detail'] ?? m['message'] ?? m['description']),
-    );
-  }
+  final String id, name, provider, region, specs, purpose, host, probeType, url, status, lastCheckedAt, agentSeenAt;
+  final int? port, latencyMs, uptimeSec;
+  final num? cpuPercent, memPercent, memUsedMb, memTotalMb, diskPercent, diskUsedGb, diskTotalGb;
+  final bool isDemo;
+  final String? _lastHeartbeat, _detail;
+
+  bool? get online => switch (status) {
+    'online' => true,
+    'offline' => false,
+    _ => null,
+  };
+  String get lastHeartbeat => _lastHeartbeat ?? (agentSeenAt.isEmpty ? lastCheckedAt : agentSeenAt);
+  String get detail => _detail ?? purpose;
+
+  factory InkflyServerNode.fromJson(Map<String, dynamic> json) => InkflyServerNode(
+    id: _string(json['id']),
+    name: _string(json['name']),
+    provider: _string(json['provider']),
+    region: _string(json['region']),
+    specs: _string(json['specs']),
+    purpose: _string(json['purpose']),
+    host: _string(json['host']),
+    port: (json['port'] as num?)?.toInt(),
+    probeType: _string(json['probe_type']),
+    url: _string(json['url']),
+    status: json['status'] as String,
+    latencyMs: (json['latency_ms'] as num?)?.toInt(),
+    lastCheckedAt: _string(json['last_checked_at']),
+    cpuPercent: json['cpu_percent'] as num?,
+    memPercent: json['mem_percent'] as num?,
+    memUsedMb: json['mem_used_mb'] as num?,
+    memTotalMb: json['mem_total_mb'] as num?,
+    diskPercent: json['disk_percent'] as num?,
+    diskUsedGb: json['disk_used_gb'] as num?,
+    diskTotalGb: json['disk_total_gb'] as num?,
+    uptimeSec: (json['uptime_sec'] as num?)?.toInt(),
+    agentSeenAt: _string(json['agent_seen_at']),
+    isDemo: json['is_demo'] as bool? ?? false,
+  );
 }
 
 class InkflyServersSnapshot {
-  const InkflyServersSnapshot({required this.nodes, required this.updatedAt});
+  const InkflyServersSnapshot({required this.nodes, this.updatedAt = ''});
   final List<InkflyServerNode> nodes;
   final String updatedAt;
 
-  factory InkflyServersSnapshot.fromJson(Object? json) {
-    final data = _map(json)['data'] ?? json;
-    final m = _map(data);
-    final rows = m['servers'] ?? m['nodes'] ?? m['items'] ?? data;
-    final nodes = rows is _Json
-        ? [
-            for (final e in rows.entries)
-              if (e.value is Map) InkflyServerNode.fromJson({'id': e.key, ..._map(e.value)}),
-          ]
-        : _list(rows).whereType<_Json>().map(InkflyServerNode.fromJson);
-    return InkflyServersSnapshot(
-      nodes: List.unmodifiable(nodes.where((n) => n.id.isNotEmpty)),
-      updatedAt: _str(m['updatedAt'] ?? m['updated_at'] ?? _map(json)['updatedAt']),
-    );
-  }
+  factory InkflyServersSnapshot.fromJson(Map<String, dynamic> json) => InkflyServersSnapshot(
+    nodes: List.unmodifiable((json['servers'] as List).cast<Map<String, dynamic>>().map(InkflyServerNode.fromJson)),
+  );
 }
 // ~ Inkfly

@@ -43,6 +43,7 @@ import 'stargazer_plaque.dart' show StargazerHubPill, WhaleIslandSettingsBanner;
 import '../features/feature_catalog.dart' show communityPage;
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
+import '../inkfly/inkfly_account_page.dart';
 import '../onboarding/api_key_page.dart' show maskApiKey;
 import '../pets/pet_settings_page.dart';
 import '../phone/phone_control_screen.dart';
@@ -184,6 +185,12 @@ class SettingsScreen extends ConsumerWidget {
                   ref.watch(agentBackendsProvider).value?.backends.where((b) => b.id == id).firstOrNull?.label,
               }),
               onTap: () => _push(context, const AgentsPage()),
+            ),
+            SettingsTile(
+              icon: AppIcons.starProject,
+              tint: SettingsHues.ai,
+              spot: SettingsIndex.entry(SettingsPageId.inkflyAccount),
+              onTap: () => _push(context, const InkflyAccountPage()),
             ),
             SettingsTile(
               icon: AppIcons.permissions,

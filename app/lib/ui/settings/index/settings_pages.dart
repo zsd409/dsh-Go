@@ -13,6 +13,7 @@ import '../../engine_settings/web_search_page.dart';
 import '../../features/agent_presets_page.dart';
 import '../../features/all_features_page.dart';
 import '../../features/permission_page.dart';
+import '../../inkfly/inkfly_account_page.dart';
 import '../../pets/pet_settings_page.dart';
 import '../../phone/always_allow_page.dart';
 import '../../phone/android_shell_page.dart';
@@ -86,6 +87,7 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.plugins => const PluginsScreen(),
   SettingsPageId.allFeatures => const AllFeaturesPage(),
   SettingsPageId.account => const AccountPage(),
+  SettingsPageId.inkflyAccount => const InkflyAccountPage(),
   SettingsPageId.remote => const RemoteScreen(),
   SettingsPageId.permission => PermissionPage(sessionId: sessionId),
   SettingsPageId.agentPresets => const AgentPresetsPage(),

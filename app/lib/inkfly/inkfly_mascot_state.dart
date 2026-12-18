@@ -187,10 +187,11 @@ InkflyMascotSnapshot deriveInkflyMascotSnapshot({
 }
 
 final inkflyMascotProvider = Provider<InkflyMascotSnapshot>((ref) {
+  final cloud = ref.watch(inkflyCloudProvider);
   return deriveInkflyMascotSnapshot(
     petState: ref.watch(petStateProvider),
     petSignals: ref.watch(petSignalsProvider),
-    cloud: ref.watch(inkflyCloudProvider),
+    cloud: cloud.hasAuthCookie ? cloud : const InkflyCloudState(),
   );
 });
 // ~ Inkfly

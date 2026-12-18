@@ -18,9 +18,9 @@ import '../page_frame.dart' show GlassIconButton;
 import 'adaptive_layout.dart';
 
 /// The rail: ≡ (the whole list) and search on top, level with the chat
-/// header's keys; the host, Inkfly 空间, 网页版 and 设置 at the bottom, level
+/// header's keys; the host, AI 工作群, 网页版 and 设置 at the bottom, level
 /// with the composer's lower edge — the same three the drawer's identity bar
-/// holds, plus the Inkfly hub.
+/// holds, plus the native AI work group.
 ///
 /// ```
 ///  (≡)  ( 修复登录重复提交 )
@@ -116,7 +116,7 @@ class AdaptiveRail extends ConsumerWidget {
                   GlassIconButton(
                     key: const ValueKey('rail-inkfly'),
                     icon: AppIcons.starProject,
-                    tooltip: const InkflyStrings(zh: 'Inkfly 空间', en: 'Inkfly Space').of(context),
+                    tooltip: const InkflyStrings(zh: 'AI 工作群', en: 'AI Work Group').of(context),
                     onPressed: onInkfly,
                   ),
                   gap,

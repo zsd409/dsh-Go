@@ -33,7 +33,7 @@ import '../engine/engine_screen.dart';
 import '../engine/reset_outcome.dart';
 import '../features/all_features_page.dart';
 import '../forum/forum_link_host.dart';
-import '../inkfly/inkfly_space_page.dart';
+import '../inkfly/inkfly_group_page.dart';
 import '../notify/background_net_host.dart';
 import '../notify/background_pause_host.dart';
 import '../notify/chat_alert_host.dart';
@@ -268,7 +268,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   }
 
   void _openInkfly() {
-    unawaited(openInkflySpace(context));
+    unawaited(Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const InkflyGroupPage())));
     Future<void>.delayed(AppMotion.slow, () {
       if (!mounted) return;
       _drawer.value = 0;

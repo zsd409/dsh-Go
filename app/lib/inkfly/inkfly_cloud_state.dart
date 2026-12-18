@@ -7,6 +7,7 @@ import '../state/hosts_state.dart';
 import '../state/notify_state.dart';
 import 'inkfly_auth.dart';
 import 'inkfly_cloud_client.dart';
+import 'inkfly_files_state.dart';
 import 'inkfly_models.dart';
 
 final inkflyCloudProvider = NotifierProvider<InkflyCloudController, InkflyCloudState>(InkflyCloudController.new);
@@ -20,6 +21,9 @@ class InkflyCloudState {
     this.lastNotifiedKey,
     this.lastError,
     this.hasAuthCookie = false,
+    this.olderTurns = const [],
+    this.hasMoreHistory = true,
+    this.isLoadingHistory = false,
   });
   final InkflyGroupState? groupState;
   final InkflyServersSnapshot? servers;
@@ -27,6 +31,16 @@ class InkflyCloudState {
   final int unreadCount;
   final String? lastNotifiedKey;
   final InkflyApiException? lastError;
+  final List<InkflyGroupTurn> olderTurns;
+  final bool hasMoreHistory, isLoadingHistory;
+
+  List<InkflyGroupTurn> get turns {
+    final turns = {
+      for (final turn in olderTurns) turn.id: turn,
+      for (final turn in groupState?.items ?? []) turn.id: turn,
+    }.values.toList()..sort((a, b) => a.seq.compareTo(b.seq));
+    return List.unmodifiable(turns);
+  }
 
   InkflyCloudState _copy({
     InkflyGroupState? groupState,
@@ -37,6 +51,9 @@ class InkflyCloudState {
     InkflyApiException? error,
     bool clearError = false,
     bool? hasAuthCookie,
+    List<InkflyGroupTurn>? olderTurns,
+    bool? hasMoreHistory,
+    bool? isLoadingHistory,
   }) => InkflyCloudState(
     groupState: groupState ?? this.groupState,
     servers: servers ?? this.servers,
@@ -45,34 +62,47 @@ class InkflyCloudState {
     lastNotifiedKey: lastNotifiedKey ?? this.lastNotifiedKey,
     lastError: clearError ? null : error ?? lastError,
     hasAuthCookie: hasAuthCookie ?? this.hasAuthCookie,
+    olderTurns: olderTurns ?? this.olderTurns,
+    hasMoreHistory: hasMoreHistory ?? this.hasMoreHistory,
+    isLoadingHistory: isLoadingHistory ?? this.isLoadingHistory,
   );
 }
 
 class InkflyCloudController extends Notifier<InkflyCloudState> {
-  InkflyCloudController({http.Client? client, this._notify, this._bridge = const InkflyCookieBridge()})
-    : _http = client;
+  InkflyCloudController({http.Client? client, this._notify, this._bridge}) : _http = client;
   final http.Client? _http;
   final Future<void> Function(NotifyPost)? _notify;
-  final InkflyCookieBridge _bridge;
+  final InkflyCookieBridge? _bridge;
   late InkflyCloudClient _api;
   Timer? _timer;
   Future<void>? _pending;
+  Future<void> _accountOperation = Future.value();
   int _generation = 0;
+  int _accountGeneration = 0;
   int _failures = 0;
 
   @override
   InkflyCloudState build() {
-    _api = InkflyCloudClient(cookieStore: InkflyCookieStore(ref.read(secretStoreProvider)), client: _http);
+    if (_http == null && _bridge == null) {
+      _api = ref.read(inkflyCloudClientProvider);
+    } else {
+      _api = InkflyCloudClient(
+        cookieStore: InkflyCookieStore(ref.read(secretStoreProvider)),
+        client: _http,
+        bridge: _bridge ?? const InkflyCookieBridge(),
+      );
+      ref.onDispose(_api.close);
+    }
     ref.onDispose(() {
       _generation++;
+      _accountGeneration++;
       _timer?.cancel();
-      _api.close();
     });
     return const InkflyCloudState();
   }
 
   void startPolling() {
-    if (state.isPolling) return;
+    if (!ref.mounted || state.isPolling) return;
     state = state._copy(isPolling: true);
     unawaited(refreshNow());
   }
@@ -110,15 +140,17 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
       final msg = group?.latestMessage;
       String? key;
       if (old != null && group != null) {
+        final knownTurn = old.items.where((turn) => turn.id == msg?.turnId).firstOrNull;
         if (msg != null &&
-            !msg.isSelf &&
             msg.messageKey != old.latestMessage?.messageKey &&
-            msg.messageKey != previous.lastNotifiedKey) {
+            msg.messageKey != previous.lastNotifiedKey &&
+            knownTurn?.messages.any((message) => message.messageKey == msg.messageKey) != true) {
           key = msg.messageKey;
-          alerts.add((msg.messageKey, msg.sender, msg.text));
+          alerts.add((msg.messageKey, msg.agent, msg.text));
         }
-        if (old.isRunning && const {'idle', 'done', 'completed', 'finished', 'success'}.contains(group.status)) {
-          alerts.add(('done', 'Inkfly 工作组', '任务已完成'));
+        final lastActive = old.activeTurn;
+        if (lastActive != null && group.items.any((turn) => turn.id == lastActive.id && turn.status == 'done')) {
+          alerts.add(('done', 'Inkfly 工作群', '任务已完成'));
         }
       }
       if (servers != null && previous.servers != null) {
@@ -130,6 +162,10 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
           if (n.online == false && online.remove(n.id)) alerts.add(('offline:${n.id}', 'Inkfly 节点', '${n.name} 已离线'));
         }
       }
+      final firstSeq = group?.items.firstOrNull?.seq;
+      final olderTurns = firstSeq == null
+          ? null
+          : List<InkflyGroupTurn>.unmodifiable(previous.turns.takeWhile((turn) => turn.seq < firstSeq));
       _failures = error == null ? 0 : (_failures + 1).clamp(1, 3);
       state = previous._copy(
         groupState: group,
@@ -139,6 +175,7 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
         clearError: error == null,
         unreadCount: previous.unreadCount + alerts.length,
         lastNotifiedKey: key,
+        olderTurns: olderTurns,
       );
       for (final (id, title, text) in alerts) {
         if (generation != _generation) return;
@@ -172,29 +209,107 @@ class InkflyCloudController extends Notifier<InkflyCloudState> {
     }
   }
 
-  Future<void> sendAction({required String action, String? text, String? target}) async {
-    final generation = _generation;
+  Future<void> loadOlderTurns() async {
+    final first = state.turns.firstOrNull;
+    if (first == null || state.isLoadingHistory || !state.hasMoreHistory) return;
+    final account = _accountGeneration;
+    state = state._copy(isLoadingHistory: true);
     try {
-      await _api.postGroupAction(action: action, text: text, target: target);
-      await _pending;
-      if (generation == _generation) await refreshNow();
+      final older = (await _api.fetchGroupBefore(first.seq)).where((turn) => turn.seq < first.seq).toList();
+      if (account != _accountGeneration) return;
+      state = state._copy(
+        olderTurns: List.unmodifiable([...older, ...state.olderTurns]),
+        hasMoreHistory: older.isNotEmpty,
+        clearError: true,
+      );
     } on InkflyApiException catch (e) {
-      if (generation == _generation) state = state._copy(error: e);
+      if (account == _accountGeneration) state = state._copy(error: e);
+      rethrow;
+    } finally {
+      if (account == _accountGeneration) state = state._copy(isLoadingHistory: false);
+    }
+  }
+
+  Future<void> startTurn(String text, {int? settingsVersion, List<String>? route, bool? manual}) =>
+      _runAction(() => _api.startGroupTurn(text, settingsVersion: settingsVersion, route: route, manual: manual));
+
+  Future<void> stopTurn(String turnId) => _runAction(() => _api.stopGroupTurn(turnId));
+  Future<void> continueTurn(String turnId) => _runAction(() => _api.continueGroupTurn(turnId));
+  Future<void> setCasual({required int settingsVersion, required bool casual}) =>
+      _runAction(() => _api.setGroupCasual(settingsVersion: settingsVersion, casual: casual));
+
+  Future<void> sendAction({required String action, String? text, String? target}) async {
+    switch (action) {
+      case 'start':
+        await startTurn(text!, settingsVersion: state.groupState?.settings?.version);
+      case 'stop':
+        final id = target ?? state.groupState?.activeTurn?.id;
+        if (id != null) await stopTurn(id);
+      case 'continue':
+        final group = state.groupState;
+        final id = target ?? group?.activeTurn?.id ?? group?.items.lastOrNull?.id;
+        if (id != null) await continueTurn(id);
+      default:
+        throw ArgumentError.value(action, 'action');
+    }
+  }
+
+  Future<void> _runAction(Future<void> Function() action) async {
+    final account = _accountGeneration;
+    try {
+      await action();
+      if (account != _accountGeneration) return;
+      await _pending;
+      if (account == _accountGeneration) await refreshNow();
+    } on InkflyApiException catch (e) {
+      if (account == _accountGeneration) state = state._copy(error: e);
       rethrow;
     }
   }
 
-  Future<void> updateAdminCookie(String? value) async {
-    await _api.cookieStore.write(value);
+  Future<void> loginAdmin(String password) => _changeAccount(() async {
+    await _api.loginAdmin(password);
+    await _resetAccount(refresh: true);
+  });
+
+  Future<bool> verifyAdmin() => _changeAccount(() async {
+    final verified = await _api.verifyAdmin();
+    if (!verified) {
+      await _api.setAdminCookie(null);
+      await _resetAccount();
+    }
+    return verified;
+  });
+
+  Future<void> logoutAdmin() => _changeAccount(() async {
+    try {
+      await _api.logoutAdmin();
+    } finally {
+      await _resetAccount();
+    }
+  });
+
+  Future<void> updateAdminCookie(String? value) => _changeAccount(() async {
+    await _api.setAdminCookie(value);
+    await _resetAccount();
+  });
+
+  Future<T> _changeAccount<T>(Future<T> Function() operation) {
+    final next = _accountOperation.then((_) => operation());
+    _accountOperation = next.then<void>((_) {}, onError: (Object error, StackTrace stack) {});
+    return next;
+  }
+
+  Future<void> _resetAccount({bool refresh = false}) async {
     if (!ref.mounted) return;
-    final generation = ++_generation;
+    _generation++;
+    _accountGeneration++;
     _timer?.cancel();
     _pending = null;
     _failures = 0;
-    final cookie = value?.trim() ?? '';
-    state = InkflyCloudState(isPolling: state.isPolling, hasAuthCookie: cookie.isNotEmpty);
-    await _bridge.inject(cookie);
-    if (generation == _generation && state.isPolling) await refreshNow();
+    ref.invalidate(inkflyFilesProvider);
+    state = InkflyCloudState(isPolling: state.isPolling, hasAuthCookie: _api.hasAuthCookie);
+    if (refresh || state.isPolling) await refreshNow();
   }
 }
 // ~ Inkfly
