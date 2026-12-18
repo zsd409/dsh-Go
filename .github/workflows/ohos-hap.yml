@@ -33,10 +33,10 @@ env:
   # Official Node 24.22.1 source archive (headers for CMake N-API gate).
   NODE_SRC_VERSION: '24.22.1'
   NODE_SRC_SHA256: 4f5379796280cdaeb0c2f358fd04b6a16cc4fb7dfa83b5a8c91a9d963b435231
-  # Verified public v1.7.0 unsigned HAP supplying prebuilt arm64-v8a OHOS native libs.
-  NATIVE_BOOTSTRAP_TAG: v1.7.0
-  NATIVE_BOOTSTRAP_ASSET: dsh-go-1.7.0-ohos-unsigned.hap
-  NATIVE_BOOTSTRAP_SHA256: 7bd2a5d29d195532e909d75538d337011c49fe59cfbdbf06417964076648bc03
+  # Verified public v2.1.0 unsigned HAP supplying prebuilt arm64-v8a OHOS native libs.
+  NATIVE_BOOTSTRAP_TAG: v2.1.0
+  NATIVE_BOOTSTRAP_ASSET: dsh-go-2.1.0-ohos-unsigned.hap
+  NATIVE_BOOTSTRAP_SHA256: 0c67ffee31a3e0a789176f9806e6fcf8fa8ae8b3550e1f96aec1057ffc17f0b9
 
 jobs:
   resolve:
