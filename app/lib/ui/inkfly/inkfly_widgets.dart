@@ -79,8 +79,19 @@ mixin InkflyPollingMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 InkflyServerNode? inkflyNodeFor(List<InkflyServerNode> nodes, String region) {
+  final target = region.toUpperCase();
   for (final node in nodes) {
-    if (node.region.toUpperCase() == region || node.id.toUpperCase() == region) return node;
+    if (node.region.toUpperCase() == target || node.id.toUpperCase() == target) return node;
+  }
+  final aliases = switch (target) {
+    'HK' => const ['HK', 'HONG KONG', '香港'],
+    'JD' => const ['JD', '华北', '京东', '北京', 'BEIJING'],
+    'JP' => const ['JP', 'JAPAN', '日本', '大阪', '东京', 'OSAKA', 'TOKYO'],
+    _ => <String>[target],
+  };
+  for (final node in nodes) {
+    final hay = '${node.region} ${node.name} ${node.id}'.toUpperCase();
+    if (aliases.any(hay.contains)) return node;
   }
   return null;
 }
